@@ -16,10 +16,11 @@ use craft_ui::text::TextField;
 use crate::MaterialCraftApp;
 use crate::i18n::tr;
 
-/// A browser save request retains its package while other documents are opened or closed
+/// A browser save request follows the same package across tab switches.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PackageSave {
     document: u64,
+    generation: u64,
     name: String,
     archive: bool,
     copy: bool,
@@ -41,8 +42,10 @@ impl PackageSave {
             return;
         }
 
-        app.ui.windows.package_save =
-            Some(Self { document: app.session.document_id, name: app.session.pkg.name.clone(), archive: true, copy, before_action: false });
+        let document = app.session.document_id;
+        let Some(generation) = app.session.document_generation(document) else { return };
+
+        app.ui.windows.package_save = Some(Self { document, generation, name: app.session.pkg.name.clone(), archive: true, copy, before_action: false });
     }
 
     #[cfg(any(target_arch = "wasm32", test))]
@@ -122,7 +125,10 @@ impl PackageSave {
     fn finish(app: &mut MaterialCraftApp, accept: bool) {
         let Some(request) = app.ui.windows.package_save.take() else { return };
 
-        if accept && app.run("package.activate", serde_json::json!({"document": request.document})).is_some() {
+        if accept
+            && crate::native_dialogs::save_target_current(app, request.document, request.generation)
+            && app.run("package.activate", serde_json::json!({"document": request.document})).is_some()
+        {
             let extension = if request.archive { "mcraft" } else { "sbs" };
             let path = format!("{}.{extension}", materialcraft_engine::formats::safe_file_name(&request.name));
             Self::download(app, &path, request.copy, request.before_action);
@@ -136,6 +142,16 @@ impl PackageSave {
     fn download(app: &mut MaterialCraftApp, path: &str, copy: bool, before_action: bool) {
         // Text still held in a graph or folder field belongs in the bytes
         crate::edit_commit::flush_pending_text(app);
+
+        let document = app.session.document_id;
+        let Some(generation) = app.session.document_generation(document) else {
+            if before_action {
+                crate::unsaved::finish_save_dialog(app, false);
+            }
+
+            return;
+        };
+
         let archive = materialcraft_engine::file_cmds::is_mcraft(path);
         let name = if archive { path.to_string() } else { format!("{}_sbs.zip", path.strip_suffix(".sbs").unwrap_or(path)) };
         let bytes = materialcraft_engine::file_cmds::save_files_at(&app.session, path)
@@ -153,17 +169,20 @@ impl PackageSave {
             // Release the held action if another dialog prevents the save
             Ok(_) if before_action && crate::native_dialogs::pending(app) => crate::unsaved::finish_save_dialog(app, false),
             Ok(bytes) => {
-                // A drag continued while the download waits needs its own undo entry.
+                // A drag continued while the download waits needs its own undo entry
                 if !copy {
                     app.session.finish_edit();
                 }
+
                 let then = crate::native_dialogs::Then::DownloadPackage {
-                    document: app.session.document_id,
+                    document,
+                    generation,
                     copy,
                     before_action,
                     path: path.to_string(),
                     saved: Box::new(app.session.pkg.clone()),
                 };
+
                 crate::native_dialogs::save(app, craft_host::PickRequest::save("document").file_name(name), bytes, then);
             }
         }
