@@ -23,15 +23,9 @@ pub fn valid_version_override(version: &str) -> bool {
     (0..4).all(|_| parts.next().is_some_and(number)) && parts.next().is_none()
 }
 
-/// Schema revision to declare when writing a package, including packages with older app-release headers.
+/// Both project formats keep the first saved version, including imported SBS schema revisions.
 pub fn output_format_version(imported: Option<&str>) -> &str {
-    const SCHEMA: &str = "1.1.0.202401";
-    let Some(version) = imported.filter(|v| !v.trim().is_empty()) else { return SCHEMA };
-
-    // Older saves used a three-part app release where readers expect a schema revision
-    let mut parts = version.split('.');
-    let is_release = (0..3).all(|_| parts.next().is_some_and(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))) && parts.next().is_none();
-    if is_release { SCHEMA } else { version }
+    imported.filter(|version| !version.trim().is_empty()).unwrap_or(UPDATER_VERSION)
 }
 
 pub fn write_sbs(pkg: &Package) -> Result<Vec<u8>> {
@@ -61,7 +55,7 @@ fn write_document(pkg: &Package, linked_resources: bool, limit: u64) -> Result<V
             return Err(crate::FormatError::BadPackage("Expected four SBS version numbers of up to nine digits each".into()));
         }
 
-        // Keep the normal schema so turning the override off also works after reopening
+        // Keep the original version so clearing the override also works after reopening
         let original = output_format_version(pkg.format_version.as_deref());
         let _ = write!(content, r#"<materialcraftVersionOverride original="{}"/>"#, super::xml::xml_escape(original));
     }

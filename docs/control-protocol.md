@@ -32,15 +32,17 @@ Agents drive MaterialCraft three ways, all dispatching the same engine commands:
    host file access.
    Set `MATERIALCRAFT_NO_PREFS=1` for scripted runs so the user's layout is left alone.
 
-By default, SBS saves, Save As and archive packaging use `formatVersion` to declare the file schema and
-`updaterVersion` to record MaterialCraft's workspace release. New files and earlier files with
-a three-part numeric release header use schema `1.1.0.202401`. Other imported format revisions
-carry through subsequent saves.
+By default, the first save of a new or unversioned `.sbs` or `.mcraft` project sets both
+`formatVersion` and `updaterVersion` to the workspace release. Later saves keep the original
+`formatVersion`, including imported SBS revisions, and set `updaterVersion` to the saving
+release. Save As and Save Copy follow the same rule across the two formats.
 
+Some external SBS readers [reject three-part format versions](parity-fixes.md#reopening-sbs-files-with-release-number-headers).
 In Package Properties, **Override SBS version** sets both headers for this package.
 The same setting applies to the SBS source inside MCRAFT and MCMAT. From the CLI, use
 `package.attributes {"sbsVersion":"1.1.0.202601"}` to set it or `{"sbsVersion":null}` to
-restore the defaults. Use four numbers separated by dots, each with one to nine ASCII digits.
+restore the original format version and current updater. Use four numbers separated by dots,
+each with one to nine ASCII digits.
 `package.properties` reports the saved override as `sbsVersion` and the next save's
 headers as `saveFormatVersion` and `updaterVersion`. Changing the headers leaves the
 graph data and linked packages alone. It cannot make an unsupported node compatible.
@@ -972,11 +974,15 @@ includes frame, comment and pin rectangles for synthetic input.
 A v3 `.mcmat` publishes one root graph and its dependencies for procedural cooking. Choose **Export material… → MCMAT → Root graph** or give the graph's full SBS path to the CLI.
 
 Publication writes the reachable graphs into `source.sbs` with local references and
-stores the required assets under `resources/`. Some older materials have descriptive
-metadata URLs that no longer match the packaged resources. On open, MaterialCraft
-reports a warning and omits those entries without consulting external files. Missing
-resources needed to cook the graph still prevent loading. New publications must
-resolve their metadata links too.
+stores the required assets under `resources/`. By default the source keeps the project's
+`formatVersion` and records the publishing release in `updaterVersion`. An unversioned
+project uses the publishing release for both. The container version in `material.json`
+is independent of these headers.
+
+Some older materials have descriptive metadata URLs that no longer match the packaged
+resources. On open, MaterialCraft reports a warning and omits those entries without
+consulting external files. Missing resources needed to cook the graph still prevent
+loading. New publications must resolve their metadata links too.
 
 The commands below assume `surfaces.sbs` has a connected material graph at `Materials/Oak`, a scalar control named `wear`, a preset named `Worn`, and an image input named `curvature`. Supply a mesh map at `mesh/curvature.exr`.
 
