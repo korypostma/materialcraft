@@ -12,8 +12,21 @@ use craft_ui::runtime::{focus, measure};
 use craft_ui::sections::{DialogRole, FooterBar, FooterButton};
 use egui::{Rect, Ui};
 
-/// The shell already supplies the section gap above the actions.
-pub(crate) fn inset(ui: &mut Ui, room: Rect, mut content: impl FnMut(&mut Ui)) {
+/// A pinned page footer owns its separator. A short prompt shares the same
+/// margins and controls, but has no divider between the message and actions.
+pub(crate) fn page(ui: &mut Ui, room: Rect, content: impl FnMut(&mut Ui)) {
+    let env = Env::of(ui);
+    if super::is_graphite(&env) && !ui.is_sizing_pass() && !measure::active(ui.ctx()) {
+        let gap = env.tokens.space.gap.section;
+        let clip = ui.clip_rect();
+        ui.set_clip_rect(clip.with_min_y(clip.top() - gap));
+        super::rule(ui, room, room.top() - gap);
+        ui.set_clip_rect(clip);
+    }
+    prompt(ui, room, content);
+}
+
+pub(crate) fn prompt(ui: &mut Ui, room: Rect, mut content: impl FnMut(&mut Ui)) {
     let env = Env::of(ui);
     if !super::is_graphite(&env) {
         return content(ui);
@@ -46,7 +59,7 @@ pub(crate) fn with_buttons<'a>(
 
     let mut bar = configure(Dialog::new("").buttons(buttons));
     dialog.close_on_enter(false).footer(move |ui, cx| {
-        inset(ui, cx.dialog().rect, |ui| Container::footer(&mut bar, ui, cx.dialog()));
+        page(ui, cx.dialog().rect, |ui| Container::footer(&mut bar, ui, cx.dialog()));
     })
 }
 
@@ -70,7 +83,7 @@ pub(crate) fn grouped<'a, const N: usize>(
     }
     dialog.close_on_enter(false).footer(move |ui, cx| {
         let mut picked = None;
-        inset(ui, cx.dialog().rect, |ui| {
+        page(ui, cx.dialog().rect, |ui| {
             let row = Row::new().fill_width().gap(Gap::Section).align(RowAlign::SpaceBetween).wrap(true);
             row.show(ui, |ui, _| {
                 with_values(
@@ -91,6 +104,15 @@ pub(crate) fn grouped<'a, const N: usize>(
             }
         }
     })
+}
+
+/// Right-align a group that has no leading action.
+pub(crate) fn trailing<'a>(ui: &mut Ui, buttons: &'a [FooterButton], enter: bool) -> Option<&'a FooterButton> {
+    let mut picked = None;
+    Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| {
+        picked = button_group(ui, buttons, enter);
+    });
+    picked
 }
 
 /// FooterBar fixes the gap between its own buttons. Give each action its own
@@ -114,7 +136,7 @@ pub(super) fn button_group<'a>(ui: &mut Ui, buttons: &'a [FooterButton], enter: 
             values.set(size);
         },
         |ui| {
-            Row::new().gap(Gap::Section).align(RowAlign::EndEachLine).wrap(true).show(ui, |ui, _| {
+            Row::new().gap(Gap::Tight).align(RowAlign::EndEachLine).wrap(true).show(ui, |ui, _| {
                 for (index, button) in buttons.iter().enumerate() {
                     let accept = button.role() == DialogRole::Accept;
                     let action = button.clone().enabled(button.is_enabled() && (!accept || parses));

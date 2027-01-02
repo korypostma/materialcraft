@@ -59,6 +59,43 @@ fn the_active_graph_inspector_reflects_command_edits_and_undo_without_pointer_in
 }
 
 #[test]
+fn graph_size_inheritance_stays_editable_while_a_function_drives_the_dimensions() {
+    use materialcraft_engine::core::{FunctionGraph, SizeMode, Value};
+
+    let mut h = panel(MaterialCraftApp::headless(materialcraft_engine::new_session(), UiState::default()), "graph-default");
+    let button = "Output size inheritance: Relative to parent";
+    h.get_by_role_and_label(Role::Button, button);
+    let function = FunctionGraph::constant(Value::Int2([1, 1]));
+    h.state_mut().run("graph.baseFunction", json!({"param":"outputsize","function":function})).unwrap();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Edit output size function");
+    assert!(h.query_by_role_and_label(Role::Slider, "Width").is_none());
+    h.get_by_role_and_label(Role::Button, button).click();
+    h.run_steps(3);
+    snapshot(&mut h, "graph-function-size");
+    assert!(h.get_by_role_and_label(Role::MenuItemRadio, "Relative to input").accesskit_node().is_disabled());
+    h.get_by_role_and_label(Role::MenuItemRadio, "Absolute").click();
+    h.run_steps(3);
+    let graph = h.state().session.graph().unwrap();
+    assert_eq!(graph.output_size_setting().0, SizeMode::Absolute);
+    assert_eq!(graph.output_size_function.as_ref(), Some(&function));
+    h.get_by_role_and_label(Role::Button, "Remove output size function").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Slider, "Width");
+    h.get_by_role_and_label(Role::Button, "Output size inheritance: Absolute");
+}
+
+#[test]
+fn graph_size_can_inherit_an_image_input_when_one_is_present() {
+    let mut session = materialcraft_engine::new_session();
+    session.graph_mut().unwrap().add_node("input_color", [0.0; 2]);
+    let mut h = panel(MaterialCraftApp::headless(session, UiState::default()), "graph-image-input");
+    h.get_by_role_and_label(Role::Button, "Output size inheritance: Relative to input").click();
+    h.run_steps(3);
+    assert!(!h.get_by_role_and_label(Role::MenuItemRadio, "Relative to input").accesskit_node().is_disabled());
+}
+
+#[test]
 fn resizing_reuses_offscreen_graph_groups_until_the_reader_attaches() {
     use craft_ui::runtime::measure::{MemoRun, last_pass_memo_runs};
 
@@ -183,6 +220,22 @@ fn node_of(def: &str) -> Harness<'static, MaterialCraftApp> {
     let id = app.run("graph.node.add", json!({"def": def})).unwrap()["id"].as_u64().unwrap();
     app.run("graph.select", json!({"ids": [id]})).unwrap();
     panel(app, def)
+}
+
+#[test]
+fn expanding_the_selection_keeps_the_inspected_nodes_fields_in_place() {
+    let mut app = MaterialCraftApp::headless(materialcraft_engine::new_session(), UiState::default());
+    let other = app.run("graph.node.add", json!({"def": "uniform"})).unwrap()["id"].as_u64().unwrap();
+    let blur = app.run("graph.node.add", json!({"def": "blur"})).unwrap()["id"].as_u64().unwrap();
+    app.run("graph.select", json!({"ids":[blur]})).unwrap();
+    let mut h = panel(app, "single-blur");
+    let intensity = |h: &Harness<'_, MaterialCraftApp>| h.get_by_role_and_label(Role::Slider, "Intensity").rect();
+    let before = intensity(&h);
+    h.state_mut().run("graph.select", json!({"ids":[blur, other]})).unwrap();
+    h.run_steps(4);
+    assert_eq!(h.state().session.selection.len(), 2);
+    assert_eq!(intensity(&h), before);
+    assert!(h.query_by_role_and_label(Role::Button, "Disable all").is_none());
 }
 
 #[test]
@@ -485,7 +538,7 @@ fn painted_text<'a>(h: &'a Harness<'_, MaterialCraftApp>, field: egui::Rect) -> 
     painted_matching_text(h, field, None)
 }
 
-fn painted_matching_text<'a>(h: &'a Harness<'_, MaterialCraftApp>, field: egui::Rect, label: Option<&str>) -> &'a egui::epaint::TextShape {
+pub(crate) fn painted_matching_text<'a>(h: &'a Harness<'_, MaterialCraftApp>, field: egui::Rect, label: Option<&str>) -> &'a egui::epaint::TextShape {
     fn readout<'a>(shape: &'a egui::Shape, field: egui::Rect, label: Option<&str>) -> Option<&'a egui::epaint::TextShape> {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().find_map(|part| readout(part, field, label)),
@@ -825,6 +878,30 @@ fn combined_grayscale_weights_replace_the_overridden_channel_sliders_until_reset
 }
 
 #[test]
+fn selecting_a_curve_point_makes_room_for_both_tangents_before_value_inputs() {
+    use materialcraft_engine::core::{Curve, CurvePoint, Value};
+    let mut h = graphite_node("curve");
+    let id = h.state().session.selection[0];
+    let middle = CurvePoint { left_broken: true, ..CurvePoint::new(0.5, 0.5) };
+    let value = Value::Curve(Curve { points: vec![CurvePoint::new(0.0, 0.0), middle, CurvePoint::new(1.0, 1.0)] });
+    h.state_mut().run("graph.node.param", json!({"id": id, "param": "curve", "value": value})).unwrap();
+    h.set_size(egui::vec2(WIDTH, 1800.0));
+    h.run();
+    let before = h.get_by_role_and_label(Role::Group, "Value inputs").rect();
+
+    h.get_by_role_and_label(Role::GraphicsObject, "Point 2 of 3").click();
+    h.run();
+
+    let left = h.get_by_role_and_label(Role::CheckBox, "Automatic left tangent");
+    let right = h.get_by_role_and_label(Role::CheckBox, "Automatic right tangent");
+    let last = h.get_by_role_and_label(Role::Slider, "Right tangent Y").rect();
+    let inputs = h.get_by_role_and_label(Role::Group, "Value inputs").rect();
+    assert!(left.accesskit_node().is_disabled() && !right.accesskit_node().is_disabled());
+    assert!(left.rect().is_positive() && right.rect().is_positive() && last.is_positive());
+    assert!(inputs.top() > before.top() && inputs.top() >= last.bottom());
+}
+
+#[test]
 fn curve_drag_through_a_rounded_level_updates_live_and_undoes_once() {
     use materialcraft_engine::core::{Curve, CurvePoint, NodeId, Value};
     let mut app = MaterialCraftApp::headless(materialcraft_engine::new_session(), UiState::default());
@@ -1116,6 +1193,10 @@ fn table_headings_stay_plain_and_only_an_active_dropdown_gets_an_accent_edge() {
     h.get_by_role_and_label(Role::Button, "Add item").click();
     h.run();
 
+    assert!(h.query_by_role_and_label(Role::ListItem, "any (RGBA)").is_some());
+    assert!(h.query_all_by_label("any · No automatic 3D channel").next().is_none());
+    snapshot(&mut h, "output-usages");
+
     for label in ["Components", "Usage", "Color space"] {
         let header = h.get_by_role_and_label(Role::ColumnHeader, label);
         let bounds = header.rect();
@@ -1284,6 +1365,11 @@ fn output_properties_edit_ordered_channel_assignments_and_visibility() {
 
     let start = h.get_by_role_and_label(Role::ComboBox, "Components 2").rect();
     let end = h.get_by_role_and_label(Role::ComboBox, "Components").rect();
+    let table = h.get_by_role_and_label(Role::Table, "Usages").rect();
+    h.hover_at(egui::pos2((table.left() + start.left()) * 0.5, start.center().y));
+    h.run();
+    assert_eq!(craft_ui::runtime::cursor::current(&h.ctx), Some(craft_behavior::CursorIcon::Grab.into()));
+
     let grip_x = start.left() - (start.height() * 0.5);
     let press = egui::pos2(grip_x, start.center().y);
     let drop_at = egui::pos2(grip_x, end.top() + 1.0);

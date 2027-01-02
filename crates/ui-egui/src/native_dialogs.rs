@@ -47,8 +47,6 @@ pub(crate) enum Then {
     LoadViewState {
         with_mesh: bool,
     },
-    /// The image file the 2D view draws behind transparent pixels
-    BackgroundImage,
     /// Help ▸ Export log: diagnostic events without message details
     ExportLog(String),
     /// The parameters `graph.input.bind` runs with, before the path
@@ -97,7 +95,6 @@ impl Then {
             Self::SaveViewState => tr("Save Current State"),
             Self::LoadViewState { with_mesh: true } => tr("Load State File With Mesh"),
             Self::LoadViewState { with_mesh: false } => tr("Load State File"),
-            Self::BackgroundImage => tr("Load Background Image"),
             Self::ExportLog(_) => tr("Export Log"),
             Self::BindInput(..) => tr("Choose Input Image"),
             #[cfg(not(target_arch = "wasm32"))]
@@ -487,7 +484,6 @@ fn chosen(app: &mut MaterialCraftApp, then: Then, path: &std::path::Path) {
                 app.toast(text, false);
             }
         }
-        Then::BackgroundImage => crate::view2d::pick_background(app, &picked),
         Then::BindInput(mut parameters, target) => {
             let owner = materialcraft_engine::GraphTarget::resolve(&app.session, &parameters).ok();
             if owner.and_then(|owner| GraphRef::inspected(app, owner)).as_ref() != Some(&target) {

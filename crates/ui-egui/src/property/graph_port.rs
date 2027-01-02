@@ -11,7 +11,6 @@ use crate::{
 use craft_behavior::{ColumnKey, ColumnWidth, IconId};
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::{Bind, CollectionEvent, ColumnSpec, Entry, Props as _, ReorderRule, SelectMode, Show as _, Sizing};
-use craft_ui::display::Icon;
 use craft_ui::list::ListRow;
 use craft_ui::pickers::{ComboBox, Select};
 use craft_ui::primitives::IconSpec;
@@ -131,7 +130,8 @@ fn integration(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, nod
         let mut supported = std::collections::BTreeSet::new();
         for usage in &rows {
             let reason = match materialcraft_engine::core::MaterialChannel::from_usage(&usage.name) {
-                None => tr("No automatic 3D channel"),
+                // Generic and custom usages need no automatic preview assignment
+                None => continue,
                 Some(_) if materialcraft_engine::MaterialSource::component_mask(usage).is_none() => tr("Unsupported preview mask"),
                 Some(channel) if !supported.insert(channel) => tr("The first matching 3D usage takes precedence"),
                 Some(_) => continue,
@@ -235,9 +235,11 @@ fn usages(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &N
         let data = &rows[index];
         let edits = &edits;
         let delete = &delete;
-        let item = ListRow::new(format!("{} ({})", data.name, data.components.as_deref().unwrap_or_default()))
+        // The first column holds only the grip. The editors already show the row's values.
+        let item = ListRow::new("")
+            .accessible_name(format!("{} ({})", data.name, data.components.as_deref().unwrap_or_default()))
             .cells(cx.cells())
-            .cell_field(GRIP, Icon::new(crate::viewport_toolbar::grip_icon()), |_| {})
+            .grip()
             .cell_field(MASK, Select::new(label("Components", index), Bind::given(data.components.clone().unwrap_or_default()), &masks), move |out| {
                 arrow.paint(&out.response, false);
                 if !out.events.is_empty() {

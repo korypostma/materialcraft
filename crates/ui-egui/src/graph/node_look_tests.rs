@@ -283,14 +283,53 @@ fn material_card_titles_clear_on_hover_with_or_without_a_thumbnail() {
     check_title_hover(&mut frames, value, NodeType::Material("input_value"));
 }
 
+/// Overview and close-up used to hit different on-screen limits for the same card.
+#[test]
+fn node_titles_connector_names_and_image_formats_scale_with_the_card() {
+    let mut frames = Frames::new(new_session());
+    let half = super::NODE_W * 0.5;
+    let id = add(&mut frames, "uniform", [-half, -half]);
+    frames.app.run("graph.node.rename", json!({"id": id.0, "label": "Tint"})).unwrap();
+    frames.app.session.cook();
+    frames.app.ui.prefs.display_node_format = true;
+    frames.app.ui.prefs.display_connector_names = true;
+    let mut reference = None;
+    for zoom in [1.0, 0.4, 2.0] {
+        let offset = frames.app.graph.view.size() * (0.5 / zoom);
+        frames.app.ui.graph_camera = crate::state::GraphCamera { pan: [-f64::from(offset.x), -f64::from(offset.y)], zoom, ..Default::default() };
+        frames.run(vec![egui::Event::PointerGone], Modifiers::NONE);
+        settle(&mut frames);
+        let card = frames.app.graph.rects.iter().find(|(node, _)| *node == id).unwrap().1;
+        let title = frames.canvas_runs.iter().find(|(text, ..)| text == "Tint").unwrap().1;
+        let format = frames
+            .canvas_runs
+            .iter()
+            .find(|(_, bounds, ..)| card.contains(bounds.center()) && bounds.center().y > card.center().y + card.height() * 0.25)
+            .unwrap_or_else(|| panic!("no image caption at {zoom}× in {card:?}: {:?}", frames.canvas_runs))
+            .1;
+        let port = frames.app.graph.ports.iter().find(|port| port.node == id && port.output).unwrap().clone();
+        frames.run(vec![egui::Event::PointerMoved(port.pos)], Modifiers::NONE);
+        let pin = frames.canvas_runs.iter().find(|(text, ..)| text == &port.label).unwrap().1;
+        let heights = [title.height(), pin.height(), format.height()];
+        let (base, width) = *reference.get_or_insert((heights, card.width()));
+        for (actual, before) in heights.into_iter().zip(base) {
+            let expected = before * card.width() / width;
+            assert!((actual - expected).abs() <= 1.0, "at {zoom}×, expected {expected} in {card:?}, got {actual}");
+        }
+    }
+}
+
 #[test]
 fn fractional_zoom_rasterises_titles_at_whole_pixel_sizes_inside_the_band() {
     let mut frames = Frames::new(new_session());
     let id = add(&mut frames, "uniform", [0.0, 0.0]);
     frames.app.run("graph.node.rename", json!({"id": id.0, "label": "Tint"})).unwrap();
+    frames.app.ui.prefs.display_node_format = true;
+    frames.app.session.cook();
     let mut previous = 0.0;
-    for zoom in [0.83, 1.25, 1.47] {
-        frames.app.ui.graph_camera.zoom = zoom;
+    for zoom in [0.4, 0.83, 1.0, 1.25, 1.47, 2.5] {
+        let offset = frames.app.graph.view.size() * (0.5 / zoom) - egui::Vec2::splat(super::NODE_W * 0.5);
+        frames.app.ui.graph_camera = crate::state::GraphCamera { pan: [-f64::from(offset.x), -f64::from(offset.y)], zoom, ..Default::default() };
         settle(&mut frames);
         let shapes = frames.draw_frame(Vec::new(), Modifiers::NONE);
         let card = frames.app.graph.rects.iter().find(|(node, _)| *node == id).unwrap().1;
@@ -304,6 +343,16 @@ fn fractional_zoom_rasterises_titles_at_whole_pixel_sizes_inside_the_band() {
             .expect("visible node title");
 
         let pixels = title.galley.job.sections[0].format.font_id.size * frames.ctx.pixels_per_point();
+        let footer = card.with_min_y(card.bottom() - super::node_kind::FOOTER_HEIGHT * zoom);
+        let format = shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(run) if footer.contains(run.galley.rect.translate(run.pos.to_vec2()).center()) => Some(run),
+                _ => None,
+            })
+            .expect("image format caption");
+        let caption_pixels = format.galley.job.sections[0].format.font_id.size * frames.ctx.pixels_per_point();
+        assert!((caption_pixels - pixels).abs() < 0.001, "at {zoom}× the caption is {caption_pixels}px and the title is {pixels}px");
         assert!((pixels - pixels.round()).abs() < 0.001, "fractional title size at {zoom}: {pixels}");
         assert!(pixels > previous);
         assert!(band.contains_rect(title.galley.mesh_bounds.translate(title.pos.to_vec2())));

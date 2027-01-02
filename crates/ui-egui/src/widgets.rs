@@ -19,6 +19,9 @@ pub(crate) fn install_slider_looks(looks: &mut craft_ui::contract::Looks) {
         }
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         tokens.color.text.disabled = tokens.color.state.pressed;
+        if cx.mode() == craft_theme::Mode::Light {
+            tokens.color.line.knob_edge = craft_theme::Rgba::TRANSPARENT;
+        }
         let tokens = UiTokens::new(tokens.into(), cx.mode(), cx.contrast(), cx.density());
         let mut slider = *cx;
         slider.tokens = &tokens;

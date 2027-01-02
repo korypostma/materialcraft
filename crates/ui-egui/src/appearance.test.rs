@@ -67,19 +67,26 @@ fn graphite_accents_keep_controls_and_text_readable_across_scopes() {
             let canvas = colors.surface.canvas;
 
             assert_eq!(canvas, *baseline.get_or_insert(canvas), "changing the accent must keep the workspace color in {level:?}");
-            let rail = if level.mode() == craft_theme::Mode::Light { fill } else { colors.surface.title };
+            let rail = colors.surface.title;
             let palette = level.palette_for(accent);
 
-            assert!(contrast_ratio(palette.accent.dock_glyph, rail) >= 3.0);
+            assert!(contrast_ratio(palette.dock_glyph, rail) >= 3.0);
             if level.mode() == craft_theme::Mode::Light {
                 let selection = palette.accent.tree_selection;
 
+                assert!(contrast_ratio(colors.text.normal, rail) >= 4.5);
+                assert!(contrast_ratio(fill, selection) >= 3.0);
                 assert!(contrast_ratio(colors.text.normal, selection) >= 4.5);
                 assert!(contrast_ratio(selection, colors.surface.panel) < contrast_ratio(fill, colors.surface.panel));
             }
             assert!(contrast_ratio(palette.toolbar_glyph, colors.surface.panel) >= 3.0);
             let asset = palette.asset_hover;
 
+            // Disabled labels and the checked square share an ink, distinct from ordinary secondary text.
+            let disabled = colors.text.disabled;
+            assert!(relative_luminance(disabled) < relative_luminance(colors.text.muted));
+            assert!(contrast_ratio(disabled, colors.surface.panel) >= 4.5);
+            assert!(contrast_ratio(disabled, colors.state.disabled_fill) >= 3.0);
             assert!(contrast_ratio(palette.toolbar_disabled, colors.surface.panel) >= 3.0);
             assert!(contrast_ratio(palette.toolbar_disabled, colors.surface.panel) < contrast_ratio(palette.toolbar_glyph, colors.surface.panel));
             if level.mode() == craft_theme::Mode::Light {
@@ -155,6 +162,75 @@ fn changing_brightness_preserves_metrics_and_tracks_the_staged_accent() {
     }
 }
 
+/// A canvas can paint its theme ground over the pasteboard even when both views request the same colour.
+fn light_workspace() -> egui_kittest::Harness<'static, crate::MaterialCraftApp> {
+    use crate::{MaterialCraftApp, UiState};
+    use egui_kittest::Harness;
+
+    let mut app = MaterialCraftApp::headless(materialcraft_engine::sample_session(), UiState::default());
+    let (theme, mode) = Brightness::Light.choice();
+    app.ui.prefs.appearance.theme = Some(theme);
+    app.ui.prefs.appearance.mode = Some(mode);
+    app.ui.windows.home = false;
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 960.0)).with_render_cursor(false).wgpu().build_eframe(|cc| {
+        MaterialCraftApp::install_headless_runtime(&cc.egui_ctx, None).unwrap();
+        app
+    });
+    h.run_steps(5);
+    h
+}
+
+#[test]
+fn light_library_and_template_cards_share_distinct_idle_and_hover_surfaces() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut h = light_workspace();
+    h.state_mut().ui.prefs.library_icons = crate::state::LibraryIcons::Large;
+    h.state_mut().ui.library_category = "Atomic nodes".into();
+    h.run_steps(5);
+    let env = craft_ui::runtime::env::Env::of_root(&h.ctx);
+    let sample = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>, name: &str| {
+        // Sample the gutter between the frame and the picture, clear of the caption.
+        let point = h.get_by_role_and_label(Role::ListItem, name).rect().left_center() + egui::vec2(env.tokens.space.gap.tight / 2.0, 0.0);
+        let pixel = point * h.ctx.pixels_per_point();
+        let color = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>| h.render().unwrap().get_pixel(pixel.x as u32, pixel.y as u32).0;
+        let idle = color(h);
+        h.get_by_role_and_label(Role::ListItem, name).hover();
+        h.run_steps(6);
+        let hover = color(h);
+        assert_ne!(idle, env.tokens.color.surface.canvas.0);
+        assert_ne!(idle, hover);
+        assert_ne!(hover, env.tokens.color.state.selected.0);
+        (idle, hover)
+    };
+    let asset = sample(&mut h, "Blend");
+    let ctx = h.ctx.clone();
+    crate::menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
+    h.run_steps(6);
+    assert_eq!(asset, sample(&mut h, "Coat – OpenPBR"));
+}
+
+#[test]
+fn light_previews_share_a_neutral_surround_independent_of_the_graph() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut h = light_workspace();
+    let env = craft_ui::runtime::env::Env::of_root(&h.ctx);
+    let frame = h.render().expect("Light workspace");
+    let surround = |label: &str| {
+        let area = h.get_by_role_and_label(Role::Canvas, label).rect();
+        let corner = area.shrink(env.tokens.space.pad.regular).left_top() * h.ctx.pixels_per_point();
+        frame.get_pixel(corner.x as u32, corner.y as u32).0
+    };
+    let color = surround("2D view");
+    assert_eq!(color, surround("3D view"));
+    assert_eq!(color[0], color[1]);
+    assert_eq!(color[1], color[2]);
+    assert_ne!(color, env.tokens.color.surface.canvas.0);
+}
+
 /// A second, inset rule below a full-width dialog title makes its bottom edge step down
 /// between the two margins. Compare the rendered transition through the margin and the body.
 #[test]
@@ -176,9 +252,19 @@ fn the_dialog_title_band_ends_at_the_same_height_across_the_window() {
     let field = h.get_by_role_and_label(Role::TextInput, "Search settings").rect();
     let frame = h.render().expect("Preferences frame");
     let scale = h.ctx.pixels_per_point();
-    let margin_x = (dialog.left().midpoint(title.left()) * scale) as u32;
+    let env = craft_ui::runtime::env::Env::of_root(&h.ctx);
+    assert!((title.height() - env.tokens.size.bar.title).abs() < 1.0);
+    let search_center = title.bottom() + crate::toolbar::row_height(&env.tokens) * 0.5;
+    assert!((field.center().y - search_center).abs() < 1.0, "{field:?} under {title:?}");
+    let apply = h.get_by_role_and_label(Role::Button, "Apply").rect();
+    let page = h.query_all_by_role_and_label(Role::Group, "General").map(|node| node.rect()).find(|rect| rect.width() > dialog.width() * 0.5).unwrap();
+    assert!(page.bottom() <= apply.top() && apply.top() - page.bottom() < apply.height(), "the settings pane should fill the room above the footer");
+    let margin_x = (dialog.left().midpoint(field.left()) * scale) as u32;
     let center_x = (dialog.center().x * scale) as u32;
-    let top = (title.bottom() * scale).ceil() as u32;
+    // The heading now covers the full title, so sample the transition from inside it.
+    let top = (title.bottom() * scale).ceil() as u32 - 1;
+    let edge = frame.get_pixel((dialog.left() * scale) as u32, (dialog.center().y * scale) as u32);
+    assert_eq!(edge, frame.get_pixel(center_x, top));
     let bottom = (field.top() * scale).floor() as u32;
     assert!(top < bottom);
     assert_ne!(frame.get_pixel(center_x, top), frame.get_pixel(center_x, bottom - 1));

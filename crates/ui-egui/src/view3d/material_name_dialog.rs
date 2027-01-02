@@ -1,8 +1,7 @@
 //! Materials ▸ Add: the dialog that names a new material of the 3D view's scene
 
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft_ui::contract::{Bind, Props as _, Show as _, Sizing};
 use craft_ui::dialog::HeldAnswer;
-use craft_ui::form::Field;
 use craft_ui::patterns::form_dialogs::FormDialog;
 use craft_ui::text::TextField;
 use serde_json::json;
@@ -42,6 +41,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
         .ok_enabled(named)
         .opens_on_field(true);
     let output = crate::appearance::dialog::show_form(
+        crate::appearance::dialog::Window::MaterialName,
         ui,
         form,
         |dialog| dialog.id_salt("material-name"),
@@ -49,7 +49,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
         None,
         |ui, draft| {
             crate::appearance::dialog::form(ui, |ui| {
-                Field::new(tr("Name")).show(ui, |ui, _| {
+                crate::appearance::dialog::named_field(ui, tr("Name"), |ui| {
                     TextField::new(tr("Name"), Bind::bound(&mut draft.0)).sizing(Sizing::FillWidth).show(ui);
                 });
             });
