@@ -121,7 +121,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
                 }
             });
         },
-        |button| {
+        |button, _| {
             requested = button.role() == DialogRole::Accept;
             true
         },

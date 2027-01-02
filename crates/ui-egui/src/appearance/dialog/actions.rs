@@ -3,7 +3,7 @@
 use craft_behavior::Proposal;
 use craft_host::target::Os;
 use craft_ui::buttons::{Button, DialogButtonSize};
-use craft_ui::contract::{Container, Gap, LeastWidth, Props as _, RowAlign, Show as _, ShowContainer as _, Sizing, drafts_parse};
+use craft_ui::contract::{BodyCx, Container, Gap, LeastWidth, Props as _, RowAlign, Show as _, ShowContainer as _, Sizing, drafts_parse};
 use craft_ui::dialog::Dialog;
 use craft_ui::layout_components::Row;
 use craft_ui::runtime::env::{Env, InDialogButtonRow, with_values};
@@ -71,11 +71,11 @@ pub(crate) fn grouped<'a, const N: usize>(
     mut buttons: [FooterButton; N],
     enter: bool,
     mut leading: impl FnMut(&mut Ui) + 'a,
-    mut apply: impl FnMut(&FooterButton) -> bool + 'a,
+    mut apply: impl FnMut(&FooterButton, &mut BodyCx<'_>) -> bool + 'a,
 ) -> Dialog<'a> {
     let env = Env::of(ui);
     if !super::is_graphite(&env) {
-        return dialog.buttons(buttons).close_on_enter(enter).footer(move |ui, _| leading(ui)).close_guard(move |button, _| apply(button));
+        return dialog.buttons(buttons).close_on_enter(enter).footer(move |ui, _| leading(ui)).close_guard(apply);
     }
 
     if env.os == Os::Windows {
@@ -99,7 +99,7 @@ pub(crate) fn grouped<'a, const N: usize>(
         if let Some(button) = picked {
             if button.role() == DialogRole::Cancel {
                 cx.request_close();
-            } else if apply(button) && button.closes() {
+            } else if apply(button, cx.dialog()) && button.closes() {
                 cx.request_close_as(CloseReason::Activated);
             }
         }

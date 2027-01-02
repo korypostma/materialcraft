@@ -135,7 +135,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
                     picked.set(Some(DialogRole::Other));
                 }
             },
-            |button| {
+            |button, _| {
                 picked.set(Some(button.role()));
                 true
             },

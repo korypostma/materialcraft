@@ -33,7 +33,7 @@ impl History {
         Self { steps: EditHistory::new(&cursor), cursor, settled }
     }
 
-    fn settle(&mut self, ui: &Ui, model: &mut PrefsDraft<'_>) {
+    fn settle(&mut self, model: &mut PrefsDraft<'_>) {
         if !std::mem::take(&mut model.app.ui.preferences.pending_edit) {
             return;
         }
@@ -43,7 +43,7 @@ impl History {
             self.cursor = (self.settled.clone(), Arc::new(next));
             self.settled = self.cursor.1.clone();
             self.steps.record(&EditEvent::set(Mixed::Mixed, self.cursor.clone(), tr("Preferences").into(), None));
-            ui.ctx().request_repaint();
+            model.ctx.request_repaint();
         }
     }
 }
@@ -74,7 +74,7 @@ pub(super) fn take(ui: &Ui, cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>, pag
 
         // A live slider has already changed the draft while the pointer is down
         craft_ui::runtime::edit::cancel_all(ui.ctx(), CancelReason::UndoDuringGesture);
-        history.settle(ui, model);
+        history.settle(model);
         let previous = history.cursor.clone();
         if history.steps.step(&mut history.cursor, step) {
             // Undo uses the previous pair while redo uses the restored pair
@@ -90,14 +90,14 @@ pub(super) fn take(ui: &Ui, cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>, pag
     *cx.memory() = Some(history);
 }
 
-/// Read the snapshot only when a row changed, once at the end of a drag or typing run.
-pub(super) fn record(ui: &Ui, cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>) {
-    if ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx()) || !model.app.ui.preferences.pending_edit {
+/// Record a changed draft when a gesture ends or before an action replaces it.
+pub(super) fn record(cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>) {
+    if cx.memory.is_peek() || craft_ui::runtime::measure::active(&model.ctx) || !model.app.ui.preferences.pending_edit {
         return;
     }
 
     if let Some(history) = cx.memory::<Option<History>>() {
-        history.settle(ui, model);
+        history.settle(model);
     }
 }
 

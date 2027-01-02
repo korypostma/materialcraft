@@ -172,8 +172,11 @@ pub(super) fn show(ui: &mut Ui, state: &mut PreferencesState, model: PrefsDraft<
             // Keep the shared action group on the trailing side of the footer
             Stack::new().show(ui, |_, _| {});
         },
-        |_| {
+        |_, cx| {
             let (model, state) = &mut *session.borrow_mut();
+
+            // Apply replaces the draft even if the pointer is still down
+            super::history::record(cx, model);
             state.error = model.apply().err();
             state.error.is_none()
         },
@@ -270,8 +273,8 @@ pub(super) fn show(ui: &mut Ui, state: &mut PreferencesState, model: PrefsDraft<
         };
         let ctx = ui.ctx().clone();
         let (body, running) = craft_ui::runtime::edit::watch_gestures(&ctx, || stack.fill().show(ui, draw));
-        if !running {
-            super::history::record(ui, cx, model);
+        if !running && !ui.is_sizing_pass() {
+            super::history::record(cx, model);
         }
         if let Some(y) = divider {
             dialog::rule(ui, body.output.rect, y);
@@ -428,6 +431,46 @@ mod tests {
         harness.run_steps(3);
         assert!(shown(&harness) > original);
         assert_eq!(f64::from(harness.state().ui.prefs.history.undo_limit), original);
+    }
+
+    #[test]
+    // The full dialog needs separate frames for the held drag, keyboard Apply and history steps
+    fn apply_during_drag_keeps_the_slider_undoable() {
+        let mut harness = preferences("general");
+        let limit = |h: &Harness<'_, MaterialCraftApp>| h.state().ui.preferences.draft.as_ref().unwrap().prefs.history.undo_limit;
+        let before = limit(&harness);
+        let track = harness.get_by_role_and_label(Role::Slider, "Undo history (steps)").rect();
+        let start = track.center();
+        let end = start + egui::vec2(track.width() * 0.25, 0.0);
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+
+        harness.hover_at(start);
+        harness.step();
+        harness.event(button(start, true));
+        harness.step();
+        harness.hover_at(end);
+        harness.run_steps(4);
+        let dragged = limit(&harness);
+        assert!(dragged > before);
+        assert_eq!(harness.state().ui.prefs.history.undo_limit, before);
+
+        harness.get_by_role_and_label(Role::Button, "Apply").focus();
+        harness.run_steps(2);
+        harness.key_press(egui::Key::Space);
+        harness.run_steps(4);
+        assert_eq!(harness.state().ui.prefs.history.undo_limit, dragged);
+
+        harness.event(button(end, false));
+        harness.run_steps(4);
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+        harness.run_steps(4);
+
+        assert_eq!(limit(&harness), before);
+        assert_eq!(harness.state().ui.prefs.history.undo_limit, dragged);
+
+        harness.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+        harness.run_steps(4);
+        assert_eq!(limit(&harness), dragged);
     }
 
     #[test]
