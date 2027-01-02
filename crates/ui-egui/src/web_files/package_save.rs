@@ -1,13 +1,11 @@
 #[cfg(any(target_arch = "wasm32", test))]
-use craft_behavior::{ColumnWidth, Proposal};
+use crate::appearance::dialog;
 #[cfg(any(target_arch = "wasm32", test))]
 use craft_ui::choice::{Radio, RadioGroup};
 #[cfg(any(target_arch = "wasm32", test))]
 use craft_ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
 #[cfg(any(target_arch = "wasm32", test))]
-use craft_ui::form::Field;
-#[cfg(any(target_arch = "wasm32", test))]
-use craft_ui::layout_components::{Grid, Row, Stack};
+use craft_ui::layout_components::Stack;
 #[cfg(any(target_arch = "wasm32", test))]
 use craft_ui::patterns::form_dialogs::FormDialog;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -75,43 +73,33 @@ impl PackageSave {
         let Some(request) = &app.ui.windows.package_save else { return };
 
         let mut form = SaveForm { name: request.name.clone(), archive: request.archive };
-        let dark = crate::appearance::is_graphite(&Env::of(ui));
+        let graphite = crate::appearance::is_graphite(&Env::of(ui));
         let mut open = true;
         let dialog = FormDialog::new(crate::i18n::dialog_title("Save Package", "Save package"), Bind::bound(&mut form))
             .opened(Bind::bound(&mut open))
             .ok_label(tr("Download"))
-            .accent_ok(dark)
+            .accent_ok(graphite)
             .opens_on_field(true);
         let shown = crate::appearance::dialog::show_form(
+            crate::appearance::dialog::Window::SavePackage,
             ui,
             dialog,
             |dialog| dialog.id_salt("save-package"),
             Some(tr("Download").into()),
             None,
             |ui, form| {
-                crate::appearance::dialog::form(ui, |ui| {
-                    crate::appearance::dialog::field_group(ui, tr("Package")).show(ui, |ui, _| {
-                        Field::new(tr("Name")).show(ui, |ui, _| {
-                            if dark {
-                                // Align the input with the format text, leaving room for the radio mark
-                                let mark = Radio::new(false).measure_in(ui, Proposal::Ideal).x;
-                                Grid::of_columns(vec![ColumnWidth::Fixed(mark), ColumnWidth::fill(1.0)]).fill_width().gap(Gap::Inline).show(ui, |ui, _| {
-                                    Row::new().show(ui, |_, _| {});
-                                    let _ = TextField::new(tr("Name"), Bind::bound(&mut form.name)).sizing(Sizing::FillWidth).show(ui);
-                                });
-                            } else {
-                                let _ = TextField::new(tr("Name"), Bind::bound(&mut form.name)).sizing(Sizing::FillWidth).show(ui);
-                            }
-                        });
-                        Field::new(tr("Format")).show(ui, |ui, _| {
-                            RadioGroup::new(tr("Format"), Bind::bound(&mut form.archive)).show(ui, |ui, _| {
-                                Stack::new().show(ui, |ui, _| {
-                                    Radio::new(true).label(tr("MaterialCraft Project (*.mcraft)")).show(ui);
-                                    Radio::new(false)
-                                        .label(tr("SBS XML Package (*.sbs)"))
-                                        .detail(tr("Downloads the SBS and resources together in a ZIP."))
-                                        .show(ui);
-                                });
+                dialog::form(ui, |ui| {
+                    dialog::named_field(ui, tr("Name"), |ui| {
+                        TextField::new(tr("Name"), Bind::bound(&mut form.name)).sizing(Sizing::FillWidth).show(ui);
+                    });
+                    dialog::named_field(ui, tr("Format"), |ui| {
+                        RadioGroup::new(tr("Format"), Bind::bound(&mut form.archive)).show(ui, |ui, _| {
+                            Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
+                                Radio::new(true).label(tr("MaterialCraft Project (*.mcraft)")).show(ui);
+                                Radio::new(false)
+                                    .label(tr("SBS XML Package (*.sbs)"))
+                                    .detail(tr("Downloads the SBS and resources together in a ZIP."))
+                                    .show(ui);
                             });
                         });
                     });

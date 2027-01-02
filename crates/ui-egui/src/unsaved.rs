@@ -10,8 +10,6 @@
 //! once the guard finishes
 
 use craft_quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
-use craft_ui::contract::Bind;
-use craft_ui::dialog::UnsavedChangesDialog;
 use craft_ui::shell::embed::CloseDecision;
 use serde_json::{Value, json};
 
@@ -273,24 +271,6 @@ pub fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
 }
 
 fn question(ui: &mut egui::Ui, scope: CloseScope, name: &str, message: Option<String>) -> Option<CloseAnswer> {
-    if crate::appearance::is_graphite(&craft_ui::runtime::env::Env::of(ui)) {
-        return graphite_question(ui, scope, name, message);
-    }
-
-    let mut dialog = UnsavedChangesDialog::new(scope, name).title(crate::i18n::tr("Unsaved Changes"));
-    if let Some(message) = message {
-        dialog = dialog.message(message);
-    }
-
-    // `app.unsaved`'s Ask step is the open state
-    let mut open = true;
-    let question = craft_ui::runtime::env::with_values(ui, crate::appearance::dialog::prompt_style, |ui| dialog.opened(Bind::bound(&mut open)).show(ui));
-    crate::appearance::dialog::prompt_band(ui, question.response.layer_id);
-
-    question.answer.map(|answer| answer.answer)
-}
-
-fn graphite_question(ui: &mut egui::Ui, scope: CloseScope, name: &str, message: Option<String>) -> Option<CloseAnswer> {
     use craft_keymap::{Chord, Key, Mods};
     use craft_ui::dialog::DialogWords;
     use craft_ui::runtime::{env::Env, words::CommonWords};
