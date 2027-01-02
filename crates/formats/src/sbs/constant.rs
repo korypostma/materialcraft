@@ -2,6 +2,8 @@ pub use craft_sbs::SBS_EXT;
 pub(super) use craft_sbs::{MAX_XML_NODES, SELF_DEPENDENCY};
 
 pub(super) const UPDATER_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(super) const SBS_SCHEMA: &str = "1.1.0.202401";
+pub(super) const PROJECT_VERSION_PI: &str = "materialcraft-project-version";
 
 pub(super) const MAX_WARNINGS: usize = 600;
 

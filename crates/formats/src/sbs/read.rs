@@ -50,6 +50,16 @@ pub(super) fn read_document(
         && child_value(doc.root(), "updaterVersion") == Some(version)
     {
         pkg.sbs_version = pkg.format_version.replace(original.to_owned());
+    } else if pkg.format_version.as_deref() == Some(super::constant::SBS_SCHEMA)
+        && let Some(original) = doc
+            .root()
+            .children()
+            .filter_map(|node| node.pi())
+            .find(|pi| pi.target == super::constant::PROJECT_VERSION_PI)
+            .and_then(|pi| pi.value)
+            .filter(|version| super::write::is_release(version))
+    {
+        pkg.format_version = Some(original.to_owned());
     }
 
     let mut graph_elements: Vec<(String, XmlNode)> = Vec::new();

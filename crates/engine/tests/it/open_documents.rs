@@ -136,6 +136,34 @@ fn saving_a_new_file_preserves_its_identity_across_path_aliases() {
 }
 
 #[test]
+fn save_as_reports_the_destination_headers_and_keeps_the_original_release() {
+    let directory = tempfile::tempdir().unwrap();
+    let standalone = directory.path().join("shared.SBS");
+    let archive = directory.path().join("back.mcraft");
+    let mut package = Package::new("Original");
+    package.format_version = Some("0.1.3".into());
+    let mut session = Session::new(package);
+
+    execute(&mut session, "file.saveAs", &json!({"path": standalone})).unwrap();
+    let properties = execute(&mut session, "package.properties", &json!({})).unwrap();
+    let xml = std::fs::read_to_string(&standalone).unwrap();
+
+    assert_eq!(properties["formatVersion"], "0.1.3");
+    assert_eq!(properties["saveFormatVersion"], "1.1.0.202401");
+    assert!(xml.contains(r#"<formatVersion v="1.1.0.202401""#));
+
+    let mut reopened = Session::new(Package::new("Initial"));
+    file_cmds::open_file(&mut reopened, standalone.to_str().unwrap()).unwrap();
+    execute(&mut reopened, "file.saveAs", &json!({"path":archive})).unwrap();
+    let properties = execute(&mut reopened, "package.properties", &json!({})).unwrap();
+    let files = formats::project::unpack(&std::fs::read(&archive).unwrap()).unwrap();
+
+    assert_eq!(properties["saveFormatVersion"], "0.1.3");
+    assert_eq!(properties["updaterVersion"], materialcraft_engine::VERSION);
+    assert!(std::str::from_utf8(files.xml().unwrap()).unwrap().contains(r#"<formatVersion v="0.1.3""#));
+}
+
+#[test]
 fn a_starter_gets_its_own_first_save_version_when_a_download_finishes() {
     let mut session = materialcraft_engine::new_session();
     execute(&mut session, "file.newPackage", &json!({})).unwrap();

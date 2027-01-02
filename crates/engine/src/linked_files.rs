@@ -18,7 +18,7 @@ type DependencyRead<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 /// Remember the header only after the write succeeds, including for copies in the link registry.
 pub(crate) fn record_saved_version(package: &mut Package) {
     let original = package.format_version.as_deref();
-    let saved = materialcraft_formats::sbs::output_format_version(original);
+    let saved = materialcraft_formats::sbs::project_format_version(original);
     if original != Some(saved) {
         package.format_version = Some(saved.to_owned());
     }

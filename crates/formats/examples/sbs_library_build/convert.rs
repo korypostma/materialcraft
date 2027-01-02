@@ -114,7 +114,12 @@ pub fn package(text: &str, name: &str, identities: &BTreeMap<String, String>) ->
 
     let before = semantics(&document);
     let mut edits = Vec::new();
-    let format_version = materialcraft_formats::sbs::output_format_version(xml::value(root, "formatVersion"));
+    let imported = xml::value(root, "formatVersion");
+    let format_version = materialcraft_formats::sbs::output_format_version(imported);
+    if let Some(instruction) = materialcraft_formats::sbs::project_version_instruction(imported) {
+        let offset = root.first_element_child().ok_or("package has no content")?.range().start;
+        edits.push(XmlEdit { range: offset..offset, replacement: instruction });
+    }
     for (tag, version) in [("formatVersion", format_version), ("updaterVersion", env!("CARGO_PKG_VERSION"))] {
         if xml::child(root, tag).is_none() {
             let offset = root.first_element_child().ok_or("package has no content")?.range().start;

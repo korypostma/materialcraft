@@ -1191,7 +1191,7 @@ fn discarding_a_changed_link_and_replacing_its_dependency_refresh_transitive_sou
     session.activate_document(caller).unwrap();
     let saved = &session.pkg.dependencies[second.canonicalize().unwrap().to_str().unwrap()];
 
-    assert_eq!(saved.format_version.as_deref(), Some(formats::sbs::output_format_version(None)));
+    assert_eq!(saved.format_version.as_deref(), Some(materialcraft_engine::VERSION));
     assert_eq!(std::fs::read_to_string(first).unwrap(), old);
 }
 
@@ -1288,7 +1288,7 @@ fn discarding_a_link_restores_its_saved_contents_without_version_warnings() {
     }
     let unrelated = open(&mut session, &target, dir.path().join("other.sbs").to_str().unwrap());
     let key = file.canonicalize().unwrap().to_string_lossy().into_owned();
-    for (disk, expected) in [(&old, "0.1.3"), (&current, formats::sbs::output_format_version(None))] {
+    for (disk, expected) in [(&old, "0.1.3"), (&current, materialcraft_engine::VERSION)] {
         file_cmds::open_file(&mut session, file.to_str().unwrap()).unwrap();
         let document = session.document_id;
         let value = session.graph().unwrap().nodes.iter().find(|node| node.def == "uniform").unwrap().id;

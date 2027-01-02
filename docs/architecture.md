@@ -337,17 +337,22 @@ Local tests compare every converted body and evaluate all 171 functions against 
 package with valid inputs and caller context. External runtime import and numerical compatibility
 still require validation.
 
-The first save of a new or unversioned project writes the workspace release to both
-`formatVersion` and `updaterVersion`. Later saves keep the first `formatVersion`, including
-imported SBS revisions, and record the saving release in `updaterVersion`. This applies
-to plain `.sbs` and the `package.sbs` inside `.mcraft`, even across Save As. A project
-created from a starter begins its own history. Opening or saving a caller leaves its
-external files untouched.
+For a new or unversioned project, the first save records the workspace release.
+The `package.sbs` inside `.mcraft` keeps that release or an imported revision in
+`formatVersion` and records the saving release in `updaterVersion`. A project created
+from a starter begins its own history. Opening or saving a caller leaves external files
+untouched.
 
 Some external SBS readers [reject three-part format versions](parity-fixes.md#reopening-sbs-files-with-release-number-headers).
-A package can override both headers with a four-part version. The writer keeps the original
-version in `materialcraftVersionOverride` so clearing the override restores the project's
-history even after reopening an SBS, MCRAFT or MCMAT.
+For standalone `.sbs` files, the writer declares schema `1.1.0.202401` for new projects
+and those with a MaterialCraft release header. A `materialcraft-project-version` XML
+processing instruction carries the original release through Save As and back to
+`.mcraft`. Imported SBS schema revisions pass through directly. If another tool drops
+the instruction, MaterialCraft keeps the declared schema on import.
+
+A package can override both headers with a four-part version. The writer keeps the
+original version in `materialcraftVersionOverride` so clearing the override restores
+the project's history even after reopening an SBS, MCRAFT or MCMAT.
 
 For ordinary paths the loader tries the saved path first. For a missing external package it tries
 the same filename beside the referring file, then the same stem with the other

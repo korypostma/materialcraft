@@ -32,19 +32,20 @@ Agents drive MaterialCraft three ways, all dispatching the same engine commands:
    host file access.
    Set `MATERIALCRAFT_NO_PREFS=1` for scripted runs so the user's layout is left alone.
 
-By default, the first save of a new or unversioned `.sbs` or `.mcraft` project sets both
-`formatVersion` and `updaterVersion` to the workspace release. Later saves keep the original
-`formatVersion`, including imported SBS revisions, and set `updaterVersion` to the saving
-release. Save As and Save Copy follow the same rule across the two formats.
+By default, `.mcraft` keeps the first saving release or imported revision in
+`formatVersion`. Each save records the writing release in `updaterVersion`.
+Standalone `.sbs` files declare schema `1.1.0.202401` for new projects and those with
+release-number headers. Imported SBS schema revisions carry through unchanged.
+MaterialCraft preserves the original release in an XML processing instruction so
+Save As and Save Copy keep the project's history across formats.
 
-Some external SBS readers [reject three-part format versions](parity-fixes.md#reopening-sbs-files-with-release-number-headers).
 In Package Properties, **Override SBS version** sets both headers for this package.
 The same setting applies to the SBS source inside MCRAFT and MCMAT. From the CLI, use
 `package.attributes {"sbsVersion":"1.1.0.202601"}` to set it or `{"sbsVersion":null}` to
-restore the original format version and current updater. Use four numbers separated by dots,
-each with one to nine ASCII digits.
-`package.properties` reports the saved override as `sbsVersion` and the next save's
-headers as `saveFormatVersion` and `updaterVersion`. Changing the headers leaves the
+restore the defaults. Use four numbers separated by dots, each with one to nine ASCII digits.
+`package.properties` reports the original version as `formatVersion`, the saved override
+as `sbsVersion` and the next save's headers for the current path as `saveFormatVersion`
+and `updaterVersion`. Unsaved projects default to MCRAFT. Changing the headers leaves the
 graph data and linked packages alone. It cannot make an unsupported node compatible.
 
 ## Setting up an MCP client

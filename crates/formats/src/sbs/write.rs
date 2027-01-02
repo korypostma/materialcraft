@@ -1,5 +1,5 @@
 use super::{
-    constant::{SELF_DEPENDENCY, SELF_DEPENDENCY_UID, UPDATER_VERSION},
+    constant::{PROJECT_VERSION_PI, SBS_SCHEMA, SELF_DEPENDENCY, SELF_DEPENDENCY_UID, UPDATER_VERSION},
     sbs_writer::SbsWriter,
 };
 use crate::Result;
@@ -7,11 +7,17 @@ use materialcraft_core::Package;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-/// The format and updater versions shown in Properties and written to the SBS header.
+/// Standalone SBS readers use the first field to select the XML grammar.
 pub fn output_versions(pkg: &Package) -> (&str, &str) {
+    let (original, updater) = project_versions(pkg);
+    (output_format_version(Some(original)), updater)
+}
+
+/// The headers embedded in native projects and published materials.
+pub fn project_versions(pkg: &Package) -> (&str, &str) {
     match pkg.sbs_version.as_deref() {
         Some(version) => (version, version),
-        None => (output_format_version(pkg.format_version.as_deref()), UPDATER_VERSION),
+        None => (project_format_version(pkg.format_version.as_deref()), UPDATER_VERSION),
     }
 }
 
@@ -23,18 +29,42 @@ pub fn valid_version_override(version: &str) -> bool {
     (0..4).all(|_| parts.next().is_some_and(number)) && parts.next().is_none()
 }
 
-/// Both project formats keep the first saved version, including imported SBS schema revisions.
-pub fn output_format_version(imported: Option<&str>) -> &str {
+/// The first saved release or imported revision, even while an override is active.
+pub fn project_format_version(imported: Option<&str>) -> &str {
     imported.filter(|version| !version.trim().is_empty()).unwrap_or(UPDATER_VERSION)
 }
 
+pub(super) fn is_release(version: &str) -> bool {
+    // Only release characters can be included verbatim in a processing instruction
+    let core = version.split(['-', '+']).next().unwrap_or_default();
+    let mut parts = core.split('.');
+    (0..3).all(|_| parts.next().is_some_and(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())))
+        && parts.next().is_none()
+        && version.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
+}
+
+pub fn output_format_version(imported: Option<&str>) -> &str {
+    let original = project_format_version(imported);
+    if is_release(original) { SBS_SCHEMA } else { original }
+}
+
+/// Keep the first release outside the schema fields without adding a package element.
+pub fn project_version_instruction(imported: Option<&str>) -> Option<String> {
+    let original = project_format_version(imported);
+    is_release(original).then(|| format!("<?{PROJECT_VERSION_PI} {original}?>"))
+}
+
 pub fn write_sbs(pkg: &Package) -> Result<Vec<u8>> {
-    write_document(pkg, false, craft_sbs::MAX_SBS_BYTES)
+    write_document(pkg, output_versions(pkg), false, craft_sbs::MAX_SBS_BYTES)
 }
 
 /// Project files link resource entries but still need the image bytes for inline graph icons.
 pub(crate) fn write_linked_sbs(pkg: &Package) -> Result<Vec<u8>> {
-    write_document(pkg, true, craft_sbs::MAX_SBS_BYTES)
+    write_document(pkg, output_versions(pkg), true, craft_sbs::MAX_SBS_BYTES)
+}
+
+pub(crate) fn write_project_source(pkg: &Package) -> Result<Vec<u8>> {
+    write_document(pkg, project_versions(pkg), true, craft_sbs::MAX_SBS_BYTES)
 }
 
 pub(crate) fn check_size(bytes: usize, limit: u64) -> Result<()> {
@@ -45,8 +75,7 @@ pub(crate) fn check_size(bytes: usize, limit: u64) -> Result<()> {
     Ok(())
 }
 
-fn write_document(pkg: &Package, linked_resources: bool, limit: u64) -> Result<Vec<u8>> {
-    let (format_version, updater_version) = output_versions(pkg);
+fn write_document(pkg: &Package, (format_version, updater_version): (&str, &str), linked_resources: bool, limit: u64) -> Result<Vec<u8>> {
     let mut writer = SbsWriter { last_uid: SELF_DEPENDENCY_UID, external_packages: BTreeMap::new(), inline_icons: BTreeMap::new() };
 
     let mut content = String::new();
@@ -56,8 +85,12 @@ fn write_document(pkg: &Package, linked_resources: bool, limit: u64) -> Result<V
         }
 
         // Keep the original version so clearing the override also works after reopening
-        let original = output_format_version(pkg.format_version.as_deref());
+        let original = project_format_version(pkg.format_version.as_deref());
         let _ = write!(content, r#"<materialcraftVersionOverride original="{}"/>"#, super::xml::xml_escape(original));
+    } else if format_version == SBS_SCHEMA
+        && let Some(instruction) = project_version_instruction(pkg.format_version.as_deref())
+    {
+        content.push_str(&instruction);
     }
 
     if !pkg.description.is_empty() {
@@ -93,16 +126,16 @@ fn shared_icons_must_fit_with_the_remaining_content_and_envelope() {
     }
 
     for linked in [true, false] {
-        let full = write_document(&pkg, linked, craft_sbs::MAX_SBS_BYTES).unwrap();
+        let full = write_document(&pkg, output_versions(&pkg), linked, craft_sbs::MAX_SBS_BYTES).unwrap();
         let limit = full.len() as u64;
-        let saved = write_document(&pkg, linked, limit).unwrap();
+        let saved = write_document(&pkg, output_versions(&pkg), linked, limit).unwrap();
         let read = super::read_sbs(&saved, "shared.sbs", &|_| Some(pkg.resources[0].bytes.as_slice().to_vec())).unwrap();
 
         assert!(read.pkg.graphs.iter().all(|g| g.icon == "shared"));
-        assert!(write_document(&pkg, linked, limit - 1).is_err());
+        assert!(write_document(&pkg, output_versions(&pkg), linked, limit - 1).is_err());
 
         let mut smaller = pkg.clone();
         smaller.graphs[1].icon.clear();
-        assert!(write_document(&smaller, linked, limit - 1).is_ok());
+        assert!(write_document(&smaller, output_versions(&smaller), linked, limit - 1).is_ok());
     }
 }

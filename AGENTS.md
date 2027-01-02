@@ -86,7 +86,8 @@ xtask/  layers | wasm | ci | version | ico | icns
 
 ### Project version history
 
-- For `.sbs` and `.mcraft`, set both `formatVersion` and `updaterVersion` to the workspace release on first save. Preserve an existing `formatVersion` across saves, Save As and conversions. Only `updaterVersion` follows the saving release. A package's explicit SBS version override sets both fields until cleared, preserving the original version underneath.
+- In `.mcraft`, set both `formatVersion` and `updaterVersion` to the workspace release on first save. Preserve an existing `formatVersion` across saves, Save As and conversions. Only `updaterVersion` follows the saving release.
+- Standalone `.sbs` files declare an SBS schema revision in `formatVersion`. Keep the first MaterialCraft release in the `materialcraft-project-version` processing instruction. An explicit SBS version override sets both headers until cleared and preserves the original version separately.
 - Leave unchanged bundled files alone when bumping the workspace version. This includes `assets/sbs/functions.mcraft`, addressed as `sbs://functions.sbs`. For a new bundled project, use its first shipping release for both fields. For an existing project, update only `updaterVersion` when its content changes.
 - Check the previous release tag before changing bundled headers. Compare unpacked XML, including graph icons, and resources while ignoring the two version fields and ZIP metadata. See [the release checklist](docs/releasing.md#2-set-the-version).
 - Apply the same rules, including any override, to `source.sbs` in a generated `.mcmat`. By default it keeps the project's `formatVersion` and records the publishing release in `updaterVersion`. The `material.json` version belongs to the shared container format.

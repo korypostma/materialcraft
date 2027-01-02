@@ -197,7 +197,7 @@ mod end_merge_tests {
         let cached = &saved.package(0).unwrap().dependencies[&key];
 
         assert_eq!(cached.graphs[0].name, "Replacement");
-        assert_eq!(cached.format_version.as_deref(), Some(sbs::output_format_version(None)));
+        assert_eq!(cached.format_version.as_deref(), Some(materialcraft_engine::VERSION));
         saved.activate_document(0).unwrap();
         assert!(saved.modified);
         assert!(saved.load_warnings.is_empty());
