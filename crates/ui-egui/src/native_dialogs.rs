@@ -16,6 +16,7 @@ pub(crate) enum Then {
     /// `document` is the package the request was for; `before_action` finishes a Save in the unsaved-changes prompt
     SavePackage {
         document: u64,
+        generation: u64,
         copy: bool,
         before_action: bool,
     },
@@ -60,6 +61,8 @@ pub(crate) enum Then {
     DownloadPackage {
         /// The package the save was for.
         document: u64,
+        /// Reloading or replacing the package can reuse its document id.
+        generation: u64,
         /// Save a copy.
         copy: bool,
         /// Finish a Save in the unsaved-changes prompt.
@@ -238,18 +241,26 @@ fn start(app: &mut MaterialCraftApp, then: Then, pick: impl FnOnce(&dyn Files) -
     app.picks.insert(id, then);
 }
 
-pub(crate) fn save_dialog(app: &MaterialCraftApp) -> PickRequest {
-    let name = materialcraft_engine::formats::safe_file_name(&app.session.pkg.name);
+pub(crate) fn ask_package_save(app: &mut MaterialCraftApp, document: u64, copy: bool, before_action: bool) {
+    let Some(generation) = app.session.document_generation(document) else {
+        if before_action {
+            crate::unsaved::finish_save_dialog(app, false);
+        }
 
-    crate::windows::package_dialog(false).file_name(format!("{name}.{}", materialcraft_engine::formats::project::EXT))
+        return;
+    };
+
+    let name = materialcraft_engine::formats::safe_file_name(&app.session.pkg.name);
+    let request = crate::windows::package_dialog(false).file_name(format!("{name}.{}", materialcraft_engine::formats::project::EXT));
+    let then = Then::SavePackage { document, generation, copy, before_action };
+
+    ask(app, request, then);
 }
 
 /// File ▸ Save as and Save a copy as: choose where to write the active package
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn save_package(app: &mut MaterialCraftApp, copy: bool) {
-    let then = Then::SavePackage { document: app.session.document_id, copy, before_action: false };
-    let request = save_dialog(app);
-    ask(app, request, then);
+    ask_package_save(app, app.session.document_id, copy, false);
 }
 
 /// Help ▸ Export log: ask where to write a diagnostic event log
@@ -306,7 +317,23 @@ fn answer_picks(app: &mut MaterialCraftApp) {
     }
 }
 
+pub(crate) fn save_target_current(app: &mut MaterialCraftApp, document: u64, generation: u64) -> bool {
+    if app.session.document_generation(document) == Some(generation) {
+        return true;
+    }
+
+    not_applied(app);
+    false
+}
+
 fn answered(app: &mut MaterialCraftApp, then: Then, picked: Picked) {
+    if matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_))
+        && let Then::SavePackage { document, generation, .. } | Then::DownloadPackage { document, generation, .. } = &then
+        && !save_target_current(app, *document, *generation)
+    {
+        return cancelled(app, then);
+    }
+
     match picked {
         // A hosted browser page answers a package save with the file it made
         Picked::Saved { .. } if matches!(then, Then::DownloadPackage { .. }) => downloaded(app, then),
@@ -317,7 +344,8 @@ fn answered(app: &mut MaterialCraftApp, then: Then, picked: Picked) {
         },
         #[cfg(not(target_arch = "wasm32"))]
         Picked::Saved { path, .. } => chosen(app, then, &path),
-        // The browser reads and writes no paths: an open answers with the file's contents, a save with a download
+
+        // Browser picks return contents or downloads without filesystem paths
         #[cfg(target_arch = "wasm32")]
         Picked::Paths(_) | Picked::Saved { .. } => cancelled(app, then),
         Picked::Contents(files) => match files.into_iter().next() {
@@ -355,13 +383,14 @@ fn cancelled(app: &mut MaterialCraftApp, then: Then) {
 /// Save in the unsaved-changes prompt goes on
 fn downloaded(app: &mut MaterialCraftApp, then: Then) {
     let held_save = match then {
-        Then::DownloadPackage { document, copy, before_action, path, saved } => {
+        Then::DownloadPackage { document, copy, before_action, path, saved, .. } => {
             crate::web_files::PackageSave::downloaded(app, document, copy, &path, &saved);
             before_action
         }
         Then::SavePackage { before_action, .. } => before_action,
         _ => false,
     };
+
     if held_save {
         crate::unsaved::finish_save_dialog(app, true);
     }
@@ -419,7 +448,7 @@ fn chosen(app: &mut MaterialCraftApp, then: Then, path: &std::path::Path) {
     let picked = path.display().to_string();
     match then {
         Then::OpenPackage => crate::windows::open_path(app, &picked),
-        Then::SavePackage { document, copy, before_action } => {
+        Then::SavePackage { document, copy, before_action, .. } => {
             let saved = save_to(app, document, copy, &picked);
             if before_action {
                 crate::unsaved::finish_save_dialog(app, saved);

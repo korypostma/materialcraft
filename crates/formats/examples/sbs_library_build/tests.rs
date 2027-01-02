@@ -45,6 +45,7 @@ fn conversion_preserves_the_first_version_and_records_the_saving_release() {
         (PACKAGE.replacen("<content>", "<updaterVersion v=\"0.1.3\"/><content>", 1), "1.1.0.202502", "1.1.0.202502"),
         (PACKAGE.replace("<formatVersion v=\"1.1.0.202502\"/>", ""), env!("CARGO_PKG_VERSION"), "1.1.0.202401"),
         (PACKAGE.replace("1.1.0.202502", "0.1.3"), "0.1.3", "1.1.0.202401"),
+        (PACKAGE.replace("<package>", "<package><?materialcraft-project-version 0.1.3?>").replace("1.1.0.202502", "1.1.0.202401"), "0.1.3", "1.1.0.202401"),
     ] {
         let converted = convert::package(&source, "example.sbs", &identities("example.sbs")).unwrap();
         let reopened = materialcraft_formats::sbs::read_sbs(converted.xml.as_bytes(), "example.sbs", &|_| None).unwrap();
@@ -56,6 +57,31 @@ fn conversion_preserves_the_first_version_and_records_the_saving_release() {
         assert_eq!(converted.root_element().children().filter(|n| n.has_tag_name("formatVersion")).count(), 1);
         assert_eq!(converted.root_element().children().filter(|n| n.has_tag_name("updaterVersion")).count(), 1);
     }
+}
+
+#[test]
+fn conversion_replaces_a_stale_project_version_instruction() {
+    let source = PACKAGE.replace("<package>", "<package><?materialcraft-project-version 0.0.7?>").replace("1.1.0.202502", "0.1.3");
+
+    let converted = convert::package(&source, "example.sbs", &identities("example.sbs")).unwrap();
+    let reopened = materialcraft_formats::sbs::read_sbs(converted.xml.as_bytes(), "example.sbs", &|_| None).unwrap();
+
+    assert_eq!(reopened.pkg.format_version.as_deref(), Some("0.1.3"));
+    assert_eq!(converted.xml.matches("<?materialcraft-project-version ").count(), 1);
+}
+
+#[test]
+fn conversion_keeps_an_explicit_override_and_its_original_release() {
+    let source = PACKAGE.replace(
+        "<formatVersion v=\"1.1.0.202502\"/>",
+        r#"<formatVersion v="1.1.0.202502"/><updaterVersion v="1.1.0.202502"/><materialcraftVersionOverride original="0.1.3"/>"#,
+    );
+
+    let converted = convert::package(&source, "example.sbs", &identities("example.sbs")).unwrap();
+    let reopened = materialcraft_formats::sbs::read_sbs(converted.xml.as_bytes(), "example.sbs", &|_| None).unwrap();
+
+    assert_eq!(reopened.pkg.sbs_version.as_deref(), Some("1.1.0.202502"));
+    assert_eq!(reopened.pkg.format_version.as_deref(), Some("0.1.3"));
 }
 
 #[test]

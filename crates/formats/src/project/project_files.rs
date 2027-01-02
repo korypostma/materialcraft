@@ -1,7 +1,7 @@
 use super::{SBS_ENTRY, bad, references, remap};
 use crate::{Result, sbs};
 use materialcraft_core::{Package, ResourceBytes};
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::io::{Cursor, Seek, Write};
@@ -198,13 +198,17 @@ impl ProjectFiles {
         Ok((result, names))
     }
 
-    fn prepare_package(
+    fn prepare_package<'a>(
         files: &mut BTreeMap<String, ResourceBytes>,
-        package: &Package,
+        package: &'a Package,
         file: &str,
         names: &BTreeMap<String, String>,
         preserve_links: bool,
-    ) -> Result<Package> {
+    ) -> Result<Cow<'a, Package>> {
+        if names.is_empty() && package.resources.is_empty() {
+            return Ok(Cow::Borrowed(package));
+        }
+
         let mut package = package.clone();
         let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
         remap(&mut package, names, folder);
@@ -242,7 +246,7 @@ impl ProjectFiles {
             resource.source = relative;
         }
 
-        Ok(package)
+        Ok(Cow::Owned(package))
     }
 
     pub fn zip(&self) -> Result<Vec<u8>> {

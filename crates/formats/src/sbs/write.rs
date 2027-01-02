@@ -96,6 +96,7 @@ fn write_document(pkg: &Package, (format_version, updater_version): (&str, &str)
     if !pkg.description.is_empty() {
         let _ = write!(content, "<desc v=\"{}\"/>", super::xml::xml_escape(&pkg.description));
     }
+
     super::port_metadata::write_entries(&mut content, &pkg.metadata, &mut writer);
     content.push_str("<content>");
     super::group_layout::write(&mut content, pkg, &mut writer, SELF_DEPENDENCY_UID, linked_resources)?;
@@ -128,6 +129,7 @@ fn shared_icons_must_fit_with_the_remaining_content_and_envelope() {
     for linked in [true, false] {
         let full = write_document(&pkg, output_versions(&pkg), linked, craft_sbs::MAX_SBS_BYTES).unwrap();
         let limit = full.len() as u64;
+
         let saved = write_document(&pkg, output_versions(&pkg), linked, limit).unwrap();
         let read = super::read_sbs(&saved, "shared.sbs", &|_| Some(pkg.resources[0].bytes.as_slice().to_vec())).unwrap();
 
@@ -136,6 +138,7 @@ fn shared_icons_must_fit_with_the_remaining_content_and_envelope() {
 
         let mut smaller = pkg.clone();
         smaller.graphs[1].icon.clear();
+
         assert!(write_document(&smaller, output_versions(&smaller), linked, limit - 1).is_ok());
     }
 }

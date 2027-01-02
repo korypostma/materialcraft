@@ -19,6 +19,7 @@ type DependencyRead<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 pub(crate) fn record_saved_version(package: &mut Package) {
     let original = package.format_version.as_deref();
     let saved = materialcraft_formats::sbs::project_format_version(original);
+
     if original != Some(saved) {
         package.format_version = Some(saved.to_owned());
     }
@@ -197,7 +198,7 @@ impl crate::Session {
         use materialcraft_formats::project::remap_package_references;
         use std::path::{MAIN_SEPARATOR_STR, Path};
 
-        // The destination was resolved before saving; use the committed filenames directly
+        // Resolve committed filenames relative to the already resolved destination
         let folder = Path::new(path).parent().unwrap_or(Path::new(""));
         for filename in dependency_paths.values_mut() {
             *filename = folder.join(filename.replace('/', MAIN_SEPARATOR_STR)).to_string_lossy().into_owned();
@@ -210,6 +211,7 @@ impl crate::Session {
                 snapshot.dependencies.clear();
                 remap_package_references(&mut snapshot, dependency_paths);
                 record_saved_version(&mut snapshot);
+
                 if self.linked_sources.get(destination).is_none_or(|previous| previous.as_ref() != &snapshot) {
                     self.linked_sources.insert(destination.clone(), Arc::new(snapshot));
                     changed.insert(destination.clone());
@@ -226,10 +228,12 @@ impl crate::Session {
         if crate::file_cmds::is_mcraft(path) {
             self.remove_archive_members(path);
         }
+
         if let Some(previous) = self.linked_sources.get_mut(path) {
             let mut source = snapshot.unwrap_or_else(|| self.pkg.clone());
             source.dependencies.clear();
             record_saved_version(&mut source);
+
             if previous.graphs != source.graphs || previous.resources != source.resources || previous.name != source.name {
                 changed.insert(path.to_owned());
             }
@@ -237,6 +241,7 @@ impl crate::Session {
                 *previous = Arc::new(source);
             }
         }
+
         changed
     }
 
@@ -311,6 +316,7 @@ impl crate::Session {
         record_saved_version(&mut self.pkg);
         let file = Path::new(path);
         changed.extend(self.replace_saved_link(path, None));
+
         if let Ok(root) = library::root().canonicalize()
             && file.starts_with(&root)
         {
@@ -331,8 +337,8 @@ impl crate::Session {
                 let mut previous_links = BTreeSet::new();
                 for uri in &aliases {
                     if let Some(previous) = registry.dependencies.remove(uri) {
-                        // Catalog reloads own their top-level entries. A save also owns links
-                        // discovered only while loading the previous version of this entry.
+                        // Catalog reloads own top-level entries
+                        // A save also owns links discovered only through the previous entry
                         for file in crate::linked_packages::reachable(&previous, &self.linked_sources) {
                             if file.starts_with("sbs://")
                                 && !self.library.packages.contains_key(file)
@@ -342,6 +348,7 @@ impl crate::Session {
                             }
                         }
                     }
+
                     let prefix = materialcraft_formats::project::dependency_prefix(uri);
                     for (name, owned) in self.library_sources.range(prefix.clone()..).take_while(|(name, _)| name.starts_with(&prefix)) {
                         if registry.dependencies.get(name).is_some_and(|source| Arc::ptr_eq(source, owned)) {
@@ -652,8 +659,10 @@ mod tests {
     #[test]
     fn first_save_records_the_version_and_preserves_imported_headers() {
         let mut session = crate::Session::new(Package::new("Source"));
+
         for original in [None, Some("1.2.3.4"), Some("a.b.c"), Some("99.0.0")] {
             session.pkg.format_version = original.map(str::to_owned);
+
             session.record_saved_header("source.SBS");
 
             assert_eq!(session.pkg.format_version.as_deref(), original.or(Some(crate::VERSION)));

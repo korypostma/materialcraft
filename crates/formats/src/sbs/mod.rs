@@ -38,11 +38,11 @@ mod type_code;
 mod warnings;
 mod xml;
 
-pub use constant::SBS_EXT;
+pub use constant::{PROJECT_VERSION_PI, SBS_EXT};
 pub use layout_frame::LayoutFrame;
 pub use layout_item::LayoutItem;
 pub use library_layout::read_layout;
-pub use read::{is_sbs, read_sbs};
+pub use read::{is_sbs, read_sbs, read_version_override};
 pub use sbs_document::SbsDocument;
 pub use sbs_read::SbsRead;
 pub(crate) use write::{check_size, write_linked_sbs, write_project_source};

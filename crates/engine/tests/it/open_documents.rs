@@ -175,7 +175,9 @@ fn a_starter_gets_its_own_first_save_version_when_a_download_finishes() {
 
     assert!(session.modified);
     assert_eq!(session.pkg.format_version.as_deref(), Some(materialcraft_engine::VERSION));
+
     session.undo().unwrap();
+
     assert!(!session.modified);
     assert_eq!(session.pkg.format_version.as_deref(), Some(materialcraft_engine::VERSION));
 }

@@ -204,7 +204,7 @@ fn save(app: &mut MaterialCraftApp, mut pending: Pending, document: u64) -> Opti
         return Some(pending);
     }
 
-    // One file dialog at a time: a Save that cannot ask stops the action with the package open
+    // A save blocked by another picker must leave the package open
     if crate::native_dialogs::pending(app) {
         pending.step = pending.guard.save_failed();
         return Some(pending);
@@ -212,8 +212,8 @@ fn save(app: &mut MaterialCraftApp, mut pending: Pending, document: u64) -> Opti
 
     pending.saving = true;
     app.unsaved = Some(pending);
-    let then = crate::native_dialogs::Then::SavePackage { document, copy: false, before_action: true };
-    crate::native_dialogs::ask(app, crate::native_dialogs::save_dialog(app), then);
+    crate::native_dialogs::ask_package_save(app, document, false, true);
+
     None
 }
 
