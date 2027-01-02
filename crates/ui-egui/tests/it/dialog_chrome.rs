@@ -242,6 +242,44 @@ fn window_buttons_resize_only_the_open_dialog_and_close_cancels_its_draft() {
 }
 
 #[test]
+fn canceling_a_maximized_graph_dialog_reopens_at_its_normal_size() {
+    let mut h = unsaved_app();
+    let ctx = h.ctx.clone();
+    let size = |h: &Harness<'_, MaterialCraftApp>| h.get_by_role_and_label(Role::Dialog, "New Graph").rect().size();
+    menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
+    h.run_steps(6);
+    let initial = size(&h);
+    click(&mut h, Role::Button, "Maximize");
+    assert!(size(&h).x > initial.x);
+
+    click(&mut h, Role::Button, "Cancel");
+    assert!(h.query_by_role_and_label(Role::Dialog, "New Graph").is_none());
+    menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
+    h.run_steps(6);
+
+    assert_eq!(size(&h), initial);
+}
+
+#[test]
+fn closing_a_minimized_dialog_through_ui_set_clears_placement() {
+    let mut h = unsaved_app();
+    let ctx = h.ctx.clone();
+    menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
+    h.run_steps(6);
+    click(&mut h, Role::Button, "Minimize");
+    assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_none());
+
+    let result = materialcraft_ui_egui::control::handle(h.state_mut(), &ctx, "ui.set", &json!({"windows": {"newGraph": false}}));
+    assert_eq!(result["ok"], true);
+    h.run_steps(4);
+    assert!(h.query_by_role_and_label(Role::Dialog, "New Graph").is_none());
+    menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
+    h.run_steps(6);
+
+    assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_some());
+}
+
+#[test]
 fn about_keeps_its_width_and_footer_when_switching_credit_tabs() {
     let mut h = unsaved_app();
     let path = h.get_by_role_and_label(Role::Toolbar, "Graph path").rect();
@@ -533,6 +571,7 @@ fn canceling_a_material_name_does_not_hide_a_parameter_draft_or_prevent_reopenin
         assert!(h.query_by_role_and_label(Role::Dialog, "Expose Parameter").is_none());
         assert!(h.state().session.graph().unwrap().exposed.is_empty());
     }
+
     h.get_by_role_and_label(Role::Button, "Expose as graph input").focus();
     h.run_steps(3);
     h.key_press(Key::Enter);

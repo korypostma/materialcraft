@@ -67,8 +67,25 @@ impl Window {
         shown
     }
 
-    pub(super) fn reset(self, ctx: &Context) {
+    /// End transient placement when an owner dismisses its draft outside the dialog
+    pub(crate) fn reset(self, ctx: &Context) {
         ctx.data_mut(|data| data.remove::<Placement>(self.key()));
+    }
+
+    /// A control request can dismiss a window between draws, bypassing its close handler.
+    pub(crate) fn reset_closed(ctx: &Context, before: &crate::state::Windows, after: &crate::state::Windows) {
+        for (window, was_open, open) in [
+            (Self::Home, before.home, after.home),
+            (Self::Preferences, before.preferences, after.preferences),
+            (Self::About, before.about, after.about),
+            (Self::Export, before.export, after.export),
+            (Self::NewGraph, before.new_graph, after.new_graph),
+            (Self::NewFunction, before.new_graph, after.new_graph),
+        ] {
+            if was_open && !open {
+                window.reset(ctx);
+            }
+        }
     }
 
     pub(super) fn configure<'a>(self, ctx: &Context, dialog: Dialog<'a>) -> Dialog<'a> {
@@ -108,6 +125,7 @@ impl Window {
         if ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx()) {
             return true;
         }
+
         let host = WindowHost::of(ui.ctx());
         let viewport = host.current();
         let native = host.viewport_of(cx.resolved.id).filter(|id| *id == viewport && viewport != ViewportId::ROOT);

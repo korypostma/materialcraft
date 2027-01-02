@@ -28,9 +28,23 @@ struct History {
 
 impl History {
     fn new(model: &PrefsDraft<'_>) -> Self {
-        let settled = Arc::new(Values::read(model));
+        let settled = Arc::new(Values::read(model, None));
         let cursor = (settled.clone(), settled.clone());
         Self { steps: EditHistory::new(&cursor), cursor, settled }
+    }
+
+    fn settle(&mut self, ui: &Ui, model: &mut PrefsDraft<'_>) {
+        if !std::mem::take(&mut model.app.ui.preferences.pending_edit) {
+            return;
+        }
+
+        let next = Values::read(model, Some(&self.settled));
+        if next != *self.settled {
+            self.cursor = (self.settled.clone(), Arc::new(next));
+            self.settled = self.cursor.1.clone();
+            self.steps.record(&EditEvent::set(Mixed::Mixed, self.cursor.clone(), tr("Preferences").into(), None));
+            ui.ctx().request_repaint();
+        }
     }
 }
 
@@ -46,43 +60,44 @@ pub(super) fn take(ui: &Ui, cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>, pag
         state.pending_edit = false;
         history = None;
     }
+
     if std::mem::take(&mut state.applied)
         && let Some(history) = &mut history
     {
-        history.settled = Arc::new(Values::read(model));
+        history.settled = Arc::new(Values::read(model, Some(&history.settled)));
     }
 
     let mut history = history.unwrap_or_else(|| History::new(model));
-    while let Some(step) = cx.take_step(history.steps.can_undo(), history.steps.can_redo()) {
+    loop {
+        let pending = model.app.ui.preferences.pending_edit;
+        let Some(step) = cx.take_step(pending || history.steps.can_undo(), !pending && history.steps.can_redo()) else { break };
+
+        // A live slider has already changed the draft while the pointer is down
+        craft_ui::runtime::edit::cancel_all(ui.ctx(), CancelReason::UndoDuringGesture);
+        history.settle(ui, model);
         let previous = history.cursor.clone();
         if history.steps.step(&mut history.cursor, step) {
-            craft_ui::runtime::edit::cancel_all(ui.ctx(), CancelReason::UndoDuringGesture);
-            // Undo reverses the edit we left. Redo reapplies the edit we entered
+            // Undo uses the previous pair while redo uses the restored pair
             let (from, to) = if step == Step::Undo { (&previous.1, &previous.0) } else { (&history.cursor.0, &history.cursor.1) };
             to.restore(from, model);
-            history.settled = Arc::new(Values::read(model));
-            model.app.ui.preferences.pending_edit = false;
+            history.settled = Arc::new(Values::read(model, Some(&history.settled)));
             page.error = None;
             let message = if step == Step::Undo { tr("Preference change undone") } else { tr("Preference change redone") };
             announce(ui.ctx(), message, Politeness::Polite);
         }
     }
+
     *cx.memory() = Some(history);
 }
 
 /// Read the snapshot only when a row changed, once at the end of a drag or typing run.
 pub(super) fn record(ui: &Ui, cx: &mut BodyCx<'_>, model: &mut PrefsDraft<'_>) {
-    if ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx()) || !std::mem::take(&mut model.app.ui.preferences.pending_edit) {
+    if ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx()) || !model.app.ui.preferences.pending_edit {
         return;
     }
 
-    let Some(history) = cx.memory::<Option<History>>() else { return };
-    let next = Values::read(model);
-    if next != *history.settled {
-        history.cursor = (history.settled.clone(), Arc::new(next));
-        history.settled = history.cursor.1.clone();
-        history.steps.record(&EditEvent::set(Mixed::Mixed, history.cursor.clone(), tr("Preferences").into(), None));
-        ui.ctx().request_repaint();
+    if let Some(history) = cx.memory::<Option<History>>() {
+        history.settle(ui, model);
     }
 }
 
@@ -162,6 +177,42 @@ mod tests {
     }
 
     #[test]
+    fn undo_during_drag_reverts_the_slider_before_the_previous_edit() {
+        let mut harness = open(|_| {});
+        let original = inverted(&harness);
+        let limit = |h: &Harness<'_, MaterialCraftApp>| h.state().ui.preferences.draft.as_ref().unwrap().prefs.history.undo_limit;
+        click(&mut harness, Role::CheckBox, INVERT);
+        let before = limit(&harness);
+        let track = harness.get_by_role_and_label(Role::Slider, "Undo history (steps)").rect();
+        let start = track.center();
+        let end = start + egui::vec2(track.width() * 0.25, 0.0);
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+
+        harness.hover_at(start);
+        harness.step();
+        harness.event(button(start, true));
+        harness.step();
+        harness.hover_at(end);
+        harness.step();
+        let dragged = limit(&harness);
+        assert!(dragged > before);
+
+        press(&mut harness, Key::Z);
+
+        assert_eq!(limit(&harness), before);
+        assert_ne!(inverted(&harness), original);
+
+        harness.event(button(end, false));
+        harness.run_steps(4);
+        assert_eq!(limit(&harness), before);
+        press(&mut harness, Key::Y);
+        assert_eq!(limit(&harness), dragged);
+        press(&mut harness, Key::Z);
+        press(&mut harness, Key::Z);
+        assert_eq!(inverted(&harness), original);
+    }
+
+    #[test]
     fn undo_keeps_independent_changes_merged_by_apply() {
         let mut harness = open(|_| {});
         let original = inverted(&harness);
@@ -186,6 +237,29 @@ mod tests {
         click(&mut harness, Role::Button, "Apply");
         assert_eq!(harness.state().ui.prefs.invert_zoom, original);
         assert_eq!(harness.state().session.grid_size, grid);
+    }
+
+    #[test]
+    fn shortcut_reset_and_a_later_general_edit_undo_separately() {
+        let command = "node.add.blur";
+        let mut harness = open(|app| {
+            app.ui.shortcut_overrides.insert(command, vec!["F2".into()]);
+        });
+        let bound = |h: &Harness<'_, MaterialCraftApp>| h.state().ui.preferences.draft.as_ref().unwrap().overrides.get(command).is_some();
+        let preferences = &mut harness.state_mut().ui.preferences;
+        preferences.draft.as_mut().unwrap().overrides.remove(command);
+        preferences.pending_edit = true;
+        harness.run_steps(4);
+
+        click(&mut harness, Role::CheckBox, INVERT);
+        press(&mut harness, Key::Z);
+
+        assert!(!bound(&harness));
+        press(&mut harness, Key::Z);
+        assert!(bound(&harness));
+        press(&mut harness, Key::Y);
+        assert!(!bound(&harness));
+        assert!(harness.state().ui.shortcut_overrides.get(command).is_some());
     }
 
     #[test]

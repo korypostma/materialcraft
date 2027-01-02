@@ -10,9 +10,8 @@ use craft_ui::tabs::{Tab, TabKind, TabStrip, TextTabHeight, TextTabLook};
 
 use crate::i18n::tr;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, craft_ui::runtime::env::EnvValue, craft_ui::contract::MemoProps)]
-#[env(style)]
-pub(super) struct HeaderTabs(pub(super) bool);
+mod header_tabs;
+pub(super) use header_tabs::HeaderTabs;
 
 /// Use the dialog's top margin as part of the first row, as in Preferences.
 pub(crate) fn header(ui: &mut egui::Ui, room: egui::Rect, show: impl FnOnce(&mut egui::Ui)) {

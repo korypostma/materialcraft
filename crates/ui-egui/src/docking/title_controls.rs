@@ -125,6 +125,7 @@ pub(crate) fn caption(app: &mut MaterialCraftApp, ui: &mut egui::Ui, target: Pan
     let mut bar = ui.new_child(egui::UiBuilder::new().id_salt("panel title").max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     bar.set_clip_rect(rect);
     let env = Env::of(&bar);
+
     // Align title icons to the same inset whether or not the dock has a pin action
     let pad = crate::appearance::heading_inset(&env.tokens);
     bar.painter().rect_filled(rect, 0.0, craft_ui::style::rgba_color(crate::appearance::dock_title_fill(&env)));
@@ -251,10 +252,10 @@ pub(crate) fn paint_heading(env: &Env, painter: &egui::Painter, icon_name: &'sta
     paint_icon(painter, &env.tokens, env.direction, icon, &glyph);
     let text = egui::Rect::from_min_max(egui::pos2(icon.right() + env.tokens.space.pad.control, rect.top()), rect.max);
     if text.is_positive() {
-        // Paint on the existing tab layer so its accessible name and hit target stay with the dock.
+        // Paint on the existing tab layer so its accessible name and hit target stay with the dock
         let ink = if active { Ink::OnPanel } else { Ink::Muted };
         ContentPainterCx::new(painter.with_clip_rect(text), env, ink).with_draw(|draw| {
-            // Craft's Section title centres the capitals of its BodyStrong face.
+            // Craft's Section title centres the capitals of its BodyStrong face
             let role = TypeRole::BodyStrong;
             let capitals = draw.layout(&TextRun::new("H").role(role), f32::INFINITY);
             let mut run = TextRun::new(title).role(role).elide();

@@ -33,8 +33,8 @@ pub(super) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
     let mut open = true;
     let window = Dialog::new(title.clone()).automation_key("about").opened(Bind::bound(&mut open)).least_width(LeastWidth::WideDialog).collection_body();
     let env = Env::of(ui);
-    // The ten-column credits table should scroll within the same tab frame,
-    // keeping the title and buttons stationary when a user switches views.
+
+    // Scroll the credits table inside the tab frame to keep the footer stationary
     let window = if crate::appearance::is_graphite(&env) {
         let size = egui::vec2(env.tokens.size.dialog.table, 9.0 * crate::toolbar::row_height(&env.tokens));
         window.default_body_size(size).overlay(|overlay| overlay.fit(OverlayFit::Resizable).fit_saved_layer_size_to_room(true))

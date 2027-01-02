@@ -61,8 +61,8 @@ pub(crate) fn header_height(env: &Env) -> f32 {
 /// A toolbar starts at the title edge and extends through the side margins.
 pub(crate) fn header_row(ui: &mut egui::Ui, env: &Env) -> egui::Rect {
     let height = crate::toolbar::row_height(&env.tokens);
-    // A toolbar follows the body's width. Claiming the available width during
-    // measurement would stretch a content-sized dialog to the whole screen.
+
+    // Measuring at full width would stretch a compact dialog across the screen
     let room = ui.available_rect_before_wrap();
     let top = room.top();
     ui.allocate_space(egui::vec2(0.0, height));
@@ -94,8 +94,7 @@ pub(crate) fn columns<T: Default>(ui: &mut egui::Ui, mut content: impl FnMut(&mu
             values.set(labels);
         },
         |ui| {
-            // The frame can be wider than the controls' natural width. Keep the
-            // intrinsic height so a scroll area never claims the full viewport.
+            // Keep the intrinsic height to prevent a scroll area filling the viewport
             let width = ui.available_width();
             let layout = inset_sides();
             let layout = if ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx()) || !width.is_finite() {
@@ -114,6 +113,7 @@ pub(crate) fn form(ui: &mut egui::Ui, mut content: impl FnMut(&mut egui::Ui)) {
     if !is_graphite(&Env::of(ui)) {
         return content(ui);
     }
+
     columns(ui, |ui| {
         page().show(ui, |ui, _| content(ui));
     });

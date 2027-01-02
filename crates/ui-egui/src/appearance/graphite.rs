@@ -252,7 +252,9 @@ pub(crate) fn graph_theme(ui: &egui::Ui, prefs: &Prefs) -> ThemeScope {
 
     let mode = env.view().mode();
     let ink = env.tokens.color.text.normal;
-    let key = egui::Id::unique(("graphite-canvas", env.tokens.key()));
+
+    // Theme default and Graphite blue share tokens but use different Light wires
+    let key = egui::Id::unique(("graphite-canvas", env.tokens.key(), prefs.accent));
     ui.data_mut(|data| {
         if let Some(scope) = data.get_temp::<ThemeScope>(key) {
             return Some(scope);
@@ -260,7 +262,8 @@ pub(crate) fn graph_theme(ui: &egui::Ui, prefs: &Prefs) -> ThemeScope {
 
         // Keep Light's default wires quieter than the controls while honoring an explicit accent
         let colors = &env.tokens.color;
-        let wire = if mode == Mode::Light && prefs.accent == Accent::Theme { crate::theme::rgb(0x35597b) } else { colors.accent.fill };
+        const LIGHT_DEFAULT_WIRE: Rgba = crate::theme::rgb(0x35597b);
+        let wire = if mode == Mode::Light && prefs.accent == Accent::Theme { LIGHT_DEFAULT_WIRE } else { colors.accent.fill };
         let wire = craft_theme::ensure_contrast(wire, colors.surface.canvas, craft_theme::non_text_contrast_min(env.view().contrast()));
         let mut theme = super::app_theme(&super::selection(prefs).0, mode, prefs.accent)?;
         let pins = &mut theme.pins.get_mut(mode).colors;

@@ -295,7 +295,7 @@ pub(crate) fn looks() -> Looks {
             return TitleRow::style(cx, key);
         }
 
-        // Keep the small window glyph while the entire title-height square stays clickable.
+        // Keep the entire title-height square clickable around the small glyph
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         tokens.size.icon.glyph_sm = tokens.space.pad.regular;
         let tokens = UiTokens::new(tokens.into(), cx.mode(), cx.contrast(), cx.density());
@@ -312,7 +312,8 @@ pub(crate) fn looks() -> Looks {
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         let hover = crate::appearance::graphite::style_palette(cx).asset_hover;
         let tint = craft_ui::list::HoverTint::new(craft_ui::style::rgba_color(hover).into());
-        // Dark tiles brighten from the canvas. Light cards start on a panel and darken like other controls.
+
+        // Light cards darken on hover while dark tiles brighten
         let brighten = cx.mode() == craft_theme::Mode::Dark && cx.env::<craft_ui::list::HoverTint>() == tint;
         tokens.color.state.hover = if brighten { hover } else { tokens.color.state.pressed };
         tokens.color.status.bad.on_neutral = tokens.color.text.normal;
@@ -338,7 +339,7 @@ pub(crate) fn looks() -> Looks {
 
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         if header {
-            // A text tab in Row mode adds one regular pad to the control height.
+            // A text tab in Row mode adds one regular pad to the control height
             tokens.space.pad.regular = (row_height(&tokens) - cx.control().height).max(0.0);
         } else {
             tokens.size.icon.md = cx.control_of(ControlSize::Sm).height;

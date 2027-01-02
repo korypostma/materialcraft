@@ -112,8 +112,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
     let rt = &mut app.updates_rt;
     let Some(updater) = rt.updater.as_mut() else { return };
     let action = host.with(|host| {
-        // The check model receives the worker's install eligibility from run_with_save.
-        // Craft withdraws this model before opening its queued release prompt.
+        // Read the worker's eligibility before Craft withdraws the check model
         let handoff = updater.prompt_open() && rt.installable.is_none();
         if handoff && !host.is_open::<UpdateCheckDialog>() {
             host.open(UpdateCheckDialog::new(materialcraft_engine::VERSION));
@@ -121,8 +120,8 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
         let action = updater.run_with_save(host, clean, false);
         if handoff && let Some(check) = host.get_mut::<UpdateCheckDialog>() {
             check.set_available(updater.available().cloned());
-            // Asking the model for its default is read-only. Only a button press
-            // can send an install request to the updater
+
+            // Only a button press can request installation
             rt.installable = Some(check.confirm(&ctx) == Some(CheckChoice::Update));
             check.set_available(None);
         }
@@ -145,8 +144,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
     let pending_prompt = updater.prompt_open();
     host.with(|host| {
         if result_window_shows(updater.status(), pending_prompt) {
-            // Opening another result window discards the previous answer. Read it first so
-            // Escape, the title close button and the footer all settle the same check.
+            // Read the answer before opening another result window discards it
             if let Some(choice) = host.take::<UpdateCheckDialog>().and_then(|result| result.ok()) {
                 match choice {
                     CheckChoice::Close => updater.dismiss_status(),
@@ -187,18 +185,19 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
     }
 }
 
-/// Installs a fresh updater with a scripted check source and requests a check (`ui.set {updateStatus}`); `available`
-/// offers a release, and the browser build answers an error.
+/// Replace the check source for `ui.update.status`. An invalid request keeps the current check running.
 pub(crate) fn scripted_status(app: &mut MaterialCraftApp, status: &str, version: Option<&str>, message: Option<&str>) -> Result<(), String> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (app, status, version, message);
         return Err("scripted update status is unavailable in the browser".into());
     }
+
     #[cfg(not(target_arch = "wasm32"))]
     {
         use std::sync::mpsc::channel;
-        app.updates_rt.held_check = None;
+
+        let mut held_check = None;
         let version = version.unwrap_or("99.0.0");
         let release = craft_update::Release {
             tag: format!("v{version}"),
@@ -220,8 +219,9 @@ pub(crate) fn scripted_status(app: &mut MaterialCraftApp, status: &str, version:
             }
             "checking" => {
                 let (tx, rx) = channel();
-                app.updates_rt.held_check = Some(tx);
-                // The source is shared across threads; the lock makes the receiver one.
+                held_check = Some(tx);
+
+                // The shared source needs synchronized access to the receiver
                 let rx = std::sync::Mutex::new(rx);
                 Arc::new(move || {
                     let _ = rx.lock().map(|rx| rx.recv());
@@ -237,15 +237,18 @@ pub(crate) fn scripted_status(app: &mut MaterialCraftApp, status: &str, version:
         if status == "available" {
             updater.offer(release);
         }
-        // A replacement source cannot answer a previous updater's offer.
-        // Drop the old dialog and its eligibility before presenting this one.
+
+        // Discard the old offer and eligibility before switching sources
         if let Some(ctx) = &app.updates_rt.repaint {
+            crate::appearance::dialog::Window::Update.reset(ctx);
             WindowDialogs::of(ctx, &WindowKey::main()).with(|host| {
                 host.cancel::<UpdatePromptDialog>(ctx);
                 let _ = host.take::<UpdatePromptDialog>();
             });
             ctx.request_repaint();
         }
+
+        app.updates_rt.held_check = held_check;
         app.updates_rt.updater = Some(updater);
         app.updates_rt.installable = None;
         app.updates_rt.restart = false;

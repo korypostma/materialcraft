@@ -168,6 +168,7 @@ fn branches<K: Eq>(ui: &Ui, env: &Env, rows: &dyn ItemSource<K>, shown: &[ShownR
         if !item.visible_rect.is_positive() {
             continue;
         }
+
         if selected == Some(at) {
             selection_mark(&ui.painter().with_clip_rect(item.visible_rect), env, item.rect);
         }

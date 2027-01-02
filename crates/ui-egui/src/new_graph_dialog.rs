@@ -181,14 +181,15 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
         // Four large Library tiles beside the form at the default scale
         (GALLERY_SIZE, GALLERY_MINIMUM)
     } else {
+        const MIN_FUNCTION_WIDTH_POINTS: f32 = 280.0;
         let env = Env::of(ui);
         let tokens = &env.tokens;
         let fields = if cards.len() > 1 { 3.0 } else { 2.0 };
-        // The field step includes enough room below the last input for the
-        // gap before validation. Long errors need two lines at the resize floor.
+
+        // Reserve two validation lines at the minimum height
         let footer = tokens.size.dialog.button_height + tokens.space.pad.dialog + tokens.space.pad.regular;
         let height = tokens.size.bar.title + fields * FIELD_STEP + 2.0 * tokens.typography.body.line_height + footer;
-        (vec2(tokens.size.dialog.wrap, height), vec2(280.0, height))
+        (vec2(tokens.size.dialog.wrap, height), vec2(MIN_FUNCTION_WIDTH_POINTS, height))
     };
     let room = dialog::room(ui);
     let title =
@@ -245,14 +246,18 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
         }
         draft.store(&mut app.ui);
     }
+    if !open {
+        kind.reset(ui.ctx());
+    }
     app.ui.windows.new_graph = open;
 }
 
 const FIELD_STEP: f32 = 71.0;
 
 fn form(app: &mut MaterialCraftApp, ui: &mut Ui, rect: Rect, draft: &mut NewGraph, cards: &[CatalogEntry]) -> (bool, bool) {
+    const MIN_CONTROL_HEIGHT_POINTS: f32 = 19.0;
     let tokens = &Env::of(ui).tokens;
-    let control = tokens.size.control.sm.max(19.0);
+    let control = tokens.size.control.sm.max(MIN_CONTROL_HEIGHT_POINTS);
 
     // Centre Graph name on the same line as the template category
     let rect = rect.with_min_y(rect.top() + (crate::toolbar::row_height(tokens) - control) * 0.5);

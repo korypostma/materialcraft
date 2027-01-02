@@ -38,8 +38,8 @@ fn theme(id: &str) -> ThemeId {
 fn app_sizes() -> &'static Arc<AppSizes> {
     static SIZES: LazyLock<Arc<AppSizes>> = LazyLock::new(|| {
         let mut sizes = AppSizes::parse_or_default(include_bytes!("sizes.json"));
-        // Craft has separate slots for the application and dialog title bars.
-        // Derive both from the same preset, including MaterialCraft's overrides.
+
+        // Use the same overridden preset for both title bars
         for (density, preset) in [(Size::Compact, &mut sizes.compact), (Size::Comfortable, &mut sizes.comfortable)] {
             let title = preset
                 .get("size.bar.title")
@@ -204,6 +204,7 @@ pub(crate) fn dock_themes(ui: &egui::Ui, prefs: &Prefs) -> (craft_ui::contract::
         if let Some(scopes) = data.get_temp::<(ThemeScope, ThemeScope)>(key) {
             return Some(scopes);
         }
+
         let theme = app_theme(&id, mode, prefs.accent)?;
         let mut shell = theme.clone();
         if let Some(level) = Brightness::matching(&id, mode.into()) {
@@ -212,7 +213,7 @@ pub(crate) fn dock_themes(ui: &egui::Ui, prefs: &Prefs) -> (craft_ui::contract::
             colors.insert(craft_theme::ColorToken::SurfaceBackground, window);
             colors.insert(craft_theme::ColorToken::LineDivider, window);
             if mode == Mode::Light {
-                // The dock's tab strip and its empty drag area use the shell panel fill.
+                // The dock's tab strip and its empty drag area use the shell panel fill
                 colors.insert(craft_theme::ColorToken::SurfacePanel, window);
             }
         }

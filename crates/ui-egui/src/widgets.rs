@@ -17,6 +17,7 @@ pub(crate) fn install_slider_looks(looks: &mut craft_ui::contract::Looks) {
         if !crate::appearance::is_graphite_style(cx) {
             return Slider::style(cx, key);
         }
+
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         tokens.color.text.disabled = tokens.color.state.pressed;
         if cx.mode() == craft_theme::Mode::Light {

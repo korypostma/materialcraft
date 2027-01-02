@@ -690,6 +690,7 @@ fn workspace(app: &mut MaterialCraftApp, ui: &mut Ui, body_theme: ThemeScope, pa
         && let Some(space) = &output.float_space
     {
         let rtl = craft_ui::runtime::env::Env::of(ui).direction.is_rtl();
+
         // A panel has its own frame. Use its float size, as a drag on the tab text does
         let unit = craft_ui::docking::DragUnit::Panel(panel);
         app.ui.dock.apply(craft_ui::docking::float_drop(&unit, space, drop.at, None, None, rtl).action);
@@ -775,7 +776,7 @@ impl DockPanels<Panel> for Panels<'_> {
                 let dock = &self.app.ui.dock;
                 let shown = dock.maximized.as_ref().map_or(&dock.workspace, |(_, layout)| layout);
 
-                // A single floating panel shares its dock title with the drag grip.
+                // A single floating panel shares its dock title with the drag grip
                 if shown.layout().floating.iter().any(|window| {
                     !window.column.iconic && matches!(window.column.groups.as_slice(), [group] if !group.minimized && group.panels.as_slice() == [*panel])
                 }) && let Some(frame) = floating_frame(ui)
@@ -785,6 +786,7 @@ impl DockPanels<Panel> for Panels<'_> {
                     painter.set_clip_rect(frame);
                     painter.rect_filled(frame, 0.0, self.panel_fill);
                     self.caption = Some((*panel, title));
+
                     // The window's resize handles win presses over controls at the edges
                     let inner = frame.shrink(craft_ui::contract::grip_band(&env.tokens));
                     let body = rect.intersect(inner).with_min_y(title.bottom().max(rect.top()));
@@ -1122,6 +1124,7 @@ mod tests {
             for step in 1..=8 {
                 h.event(egui::Event::PointerMoved(from.lerp(to, step as f32 / 8.0)));
                 h.step();
+
                 // Number fields skip painting in a discarded pass. The first move still shows the focal length
                 if camera && step == 1 {
                     let value = h.state().session.view3d.focal_length.to_string();

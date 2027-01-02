@@ -73,6 +73,7 @@ pub(crate) fn show_form<'a, T: Value + Default>(
         if !window.title(ui, cx) {
             return false;
         }
+
         let measuring = ui.is_sizing_pass() || craft_ui::runtime::measure::active(ui.ctx());
         if !measuring {
             if cx.first() {

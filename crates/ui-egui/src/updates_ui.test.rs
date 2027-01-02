@@ -229,16 +229,56 @@ fn update_caption_controls_resize_then_dismiss_without_starting_an_install() {
 }
 
 #[test]
+fn rejecting_a_scripted_status_keeps_the_running_check() {
+    let mut harness = window(app());
+    scripted_status(harness.state_mut(), "checking", None, None).unwrap();
+    harness.run_steps(4);
+    assert!(harness.query_by_label_contains("Checking for updates").is_some());
+
+    assert!(scripted_status(harness.state_mut(), "invalid", None, None).is_err());
+    harness.run_steps(4);
+
+    assert!(harness.query_by_label_contains("Checking for updates").is_some());
+    assert_eq!(harness.state().updates_rt.updater.as_ref().unwrap().status(), &Status::Checking);
+}
+
+#[test]
+fn replacing_a_minimized_check_presents_the_new_offer() {
+    use egui::Role;
+
+    let mut harness = window(app());
+    scripted_status(harness.state_mut(), "checking", None, None).unwrap();
+    harness.run_steps(4);
+    let check = harness.get_by_role_and_label(Role::Dialog, "Check For Updates");
+    check.get_by_role_and_label(Role::Button, "Minimize").click();
+    harness.run_steps(4);
+
+    scripted_status(harness.state_mut(), "available", None, None).unwrap();
+    harness.run_steps(8);
+
+    assert!(harness.query_by_role_and_label(Role::Dialog, "Check For Updates").is_none());
+    let offer = harness.get_by_role_and_label(Role::Dialog, "Update Available");
+    assert!(offer.query_by_role_and_label(Role::Button, "Maximize").is_some());
+    assert!(!harness.state().updates_rt.updater.as_ref().unwrap().is_installing());
+}
+
+#[test]
 fn replacing_an_offer_does_not_leave_the_old_prompt_over_the_next_check() {
+    use egui::Role;
+
     let mut offered = app();
     open_prompt(&mut offered);
     let mut harness = window(offered);
-    assert!(harness.query_by_role_and_label(egui::Role::Dialog, "Update Available").is_some());
+    let prompt = harness.get_by_role_and_label(Role::Dialog, "Update Available");
+    prompt.get_by_role_and_label(Role::Button, "Minimize").click();
+    harness.run_steps(5);
+    assert!(harness.query_by_role_and_label(Role::Button, "Restore").is_some());
 
     scripted_status(harness.state_mut(), "checking", None, None).unwrap();
     harness.run_steps(4);
 
     assert!(harness.query_by_role_and_label(egui::Role::Dialog, "Update Available").is_none());
+    assert!(harness.query_by_role_and_label(Role::Button, "Maximize").is_some());
     assert!(harness.query_by_label_contains("Checking for updates").is_some());
     harness.key_press(egui::Key::Escape);
     harness.run_steps(4);

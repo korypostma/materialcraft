@@ -643,7 +643,7 @@ fn switching_brightness_keeps_operation_colours_and_readable_graph_markings() {
     use craft_ui::{contract::ShowContainer as _, layout_components::Stack, runtime::env::Env, style::StyleCx};
     use materialcraft_engine::{core::PatternNodeKind, nodes::PortKind};
 
-    // Reuse one context so the canvas scope cache sees consecutive changes of brightness.
+    // Reuse one context so the canvas scope cache sees consecutive changes of brightness
     let ctx = egui::Context::default();
     crate::MaterialCraftApp::install_headless_runtime(&ctx, None).unwrap();
     let mut app = crate::MaterialCraftApp::headless(new_session(), crate::UiState::default());
@@ -680,6 +680,43 @@ fn switching_brightness_keeps_operation_colours_and_readable_graph_markings() {
         let swatches = swatches.expect("drawn canvas");
         assert_eq!(swatches, *original.get_or_insert(swatches));
     }
+}
+
+#[test]
+fn light_wires_follow_the_explicit_accent_even_when_the_palette_is_shared() {
+    use super::node_colors::NodeColors;
+    use crate::theme::{Accent, Brightness};
+    use craft_ui::{contract::ShowContainer as _, layout_components::Stack, runtime::env::Env, style::StyleCx};
+
+    let ctx = egui::Context::default();
+    crate::MaterialCraftApp::install_headless_runtime(&ctx, None).unwrap();
+    let mut app = crate::MaterialCraftApp::headless(new_session(), crate::UiState::default());
+    let (theme, mode) = Brightness::Light.choice();
+    app.ui.prefs.appearance.theme = Some(theme);
+    app.ui.prefs.appearance.mode = Some(mode);
+
+    let mut wire = |accent| {
+        app.ui.prefs.accent = accent;
+        eframe::App::raw_input_hook(&mut app, &ctx, &mut egui::RawInput::default());
+        let mut result = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let theme = crate::appearance::graph_theme(ui, &app.ui.prefs);
+            Stack::new().theme(theme).show(ui, |ui, _| {
+                let env = Env::of(ui);
+                let style = StyleCx::of_env(ui.ctx(), &env);
+                result = Some(NodeColors::for_ports(&style).wire);
+            });
+        })
+        .textures_delta
+        .clear();
+        result.unwrap()
+    };
+
+    let default = wire(Accent::Theme);
+    let explicit = wire(Accent::Graphite);
+
+    assert_ne!(default, explicit);
+    assert_eq!(wire(Accent::Theme), default);
 }
 
 #[test]

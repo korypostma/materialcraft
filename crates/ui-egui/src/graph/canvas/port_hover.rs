@@ -110,7 +110,7 @@ impl PortHover {
         let radius = port_radius(cx) * zoom;
         let text_size = title_size(cx, zoom) * zoom;
 
-        // Spread tightly packed labels in graph units so their spacing follows the sockets.
+        // Spread tightly packed labels in graph units so their spacing follows the sockets
         let middle = super::to_screen(view, rect.center()).y;
         let mut pitch = [f32::INFINITY; 2];
         let mut last = [None; 2];
@@ -125,7 +125,8 @@ impl PortHover {
                 pitch[side] = pitch[side].min((y - previous).abs());
             }
         }
-        let spacing = pitch.map(|gap| ((text_size * 1.5 + cx.tokens.stroke.thin * zoom) / gap.max(f32::EPSILON)).max(1.0));
+        const LABEL_PITCH_IN_EM: f32 = 1.5;
+        let spacing = pitch.map(|gap| ((text_size * LABEL_PITCH_IN_EM + cx.tokens.stroke.thin * zoom) / gap.max(f32::EPSILON)).max(1.0));
         self.others = (0..kind.port_count())
             .filter_map(|index| {
                 let center = super::to_screen(view, rect.min + kind.port_offset(index, rect.size()));
@@ -169,8 +170,8 @@ impl PortHover {
             return;
         }
 
-        // Bring one clipped layer above all the graph's card, annotation and wire layers.
-        // Reuse it for all labels and draw the directly hovered pin last.
+        // Bring one clipped layer above all the graph's card, annotation and wire layers
+        // Reuse it for all labels and draw the directly hovered pin last
         let layer = egui::LayerId::new(ui.layer_id().order, ui.scope_id().with("hovered-port"));
         ui.ctx().set_sublayer(ui.layer_id(), layer);
         ui.ctx().move_to_top(layer);

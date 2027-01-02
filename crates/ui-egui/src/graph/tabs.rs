@@ -18,7 +18,7 @@ pub(crate) fn title(name: &str) -> String {
 }
 
 fn caption(ui: &mut Ui, id: usize, label: &str, selected: bool, index: usize, slot: egui::Vec2) -> egui::Response {
-    // Measure the same bold face and icon spacing the dock heading actually paints.
+    // Measure the same bold face and icon spacing the dock heading actually paints
     let env = Env::of(ui);
     let pad = crate::appearance::heading_inset(&env.tokens);
     let target = PanelTitleTarget::Graph(id);
@@ -53,7 +53,7 @@ pub(crate) fn strip(app: &mut MaterialCraftApp, ui: &mut Ui, views: &[(usize, St
     let rect = title_controls::pixel_rect(ui, ui.layer_id(), rect);
     let rail = craft_ui::style::rgba_color(crate::appearance::dock_title_fill(&env));
 
-    // Distinguish the selected document from the graphite rail when multiple graphs share it.
+    // Distinguish the selected document from the graphite rail when multiple graphs share it
     let selected_fill = craft_ui::style::rgba_color(crate::appearance::dock_tab_fill(&env, true));
     ui.painter().rect_filled(rect, 0.0, rail);
     title_controls::title_rule(&env, ui.painter(), rect, false);
@@ -93,7 +93,8 @@ pub(crate) fn strip(app: &mut MaterialCraftApp, ui: &mut Ui, views: &[(usize, St
             let layout = if env.direction.is_rtl() { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
             ui.with_layout(layout, |ui| {
                 ui.set_height(height);
-                // The action group provides its own inset before the next tab.
+
+                // The action group provides its own inset before the next tab
                 ui.spacing_mut().item_spacing.x = 0.0;
                 for (index, (id, label)) in views.iter().enumerate() {
                     let active = *id == selected;

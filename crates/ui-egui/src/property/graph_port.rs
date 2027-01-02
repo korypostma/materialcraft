@@ -112,7 +112,7 @@ fn attributes(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node
 }
 
 fn integration(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &Node, changed: &impl Fn(&str) -> bool) {
-    // Preserve authored image settings when a value source temporarily replaces the output image.
+    // Preserve authored image settings when a value source temporarily replaces the output image
     if node.def == "output"
         && !target.get(&app.session).is_ok_and(|graph| matches!(materialcraft_engine::nodes::output_value_type(graph, node.id), Ok(Some(_))))
         && let Some(definition) = materialcraft_engine::nodes::find(&node.def)
@@ -192,7 +192,8 @@ fn usages(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &N
     let value_port = node.def == "input_value"
         || node.def == "output"
             && target.get(&app.session).is_ok_and(|graph| matches!(materialcraft_engine::nodes::output_value_type(graph, node.id), Ok(Some(_))));
-    // Give the Components caption and the Usage value equal room in the Properties dock.
+
+    // Give the Components caption and the Usage value equal room in the Properties dock
     let (mask_width, usage_width, edge) = if !value_port && crate::appearance::is_graphite(&Env::of(ui)) { (1.2, 1.2, 1.1) } else { (1.0, 1.3, 1.2) };
     let mut columns = vec![
         ColumnSpec::new(GRIP, "", ColumnWidth::Controls(edge)),
@@ -235,7 +236,8 @@ fn usages(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &N
         let data = &rows[index];
         let edits = &edits;
         let delete = &delete;
-        // The first column holds only the grip. The editors already show the row's values.
+
+        // Use the first column for the grip since the editors show the values
         let item = ListRow::new("")
             .accessible_name(format!("{} ({})", data.name, data.components.as_deref().unwrap_or_default()))
             .cells(cx.cells())
@@ -281,6 +283,7 @@ fn usages(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &N
         if index >= rows.len() {
             continue;
         }
+
         let _ = edit_commit::send(app, &events, COMMAND, |v| {
             let mut rows = rows.clone();
             let row = &mut rows[index];
@@ -293,10 +296,14 @@ fn usages(app: &mut MaterialCraftApp, ui: &mut Ui, target: GraphTarget, node: &N
             json!({"document":target.document,"graph":target.graph,"id":id,"usages":rows})
         });
     }
-    let mut live = current(app, target, id);
-    if reorder(&mut keys, &mut live, delete.get(), &result.events) {
-        replace(app, target, id, &live);
+
+    if delete.get().is_some() || !result.events.is_empty() {
+        let mut live = current(app, target, id);
+        if reorder(&mut keys, &mut live, delete.get(), &result.events) {
+            replace(app, target, id, &live);
+        }
     }
+
     app.node_controls.entry((target, id)).or_default().usage_keys = keys;
 
     if super::add_action(ui, tr("Add item")) {

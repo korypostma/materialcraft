@@ -30,6 +30,11 @@ const LINKS: [(&str, &[(&str, &str)]); 2] = [
 
 /// Home is modeless. Only a package or graph action closes the window.
 pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
+    const INITIAL_SIZE: egui::Vec2 = vec2(880.0, 540.0);
+    const MINIMUM_SIZE: egui::Vec2 = vec2(460.0, 320.0);
+    const MAX_RAIL_SHARE: f32 = 0.36;
+    const MAX_RAIL_WIDTH_POINTS: f32 = 184.0;
+
     let mut open = app.ui.windows.home;
     let mut startup = app.ui.prefs.show_home;
     let room = dialog::room(ui);
@@ -37,7 +42,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
         .id_salt("home")
         .modeless()
         .resizable(true)
-        .overlay(|overlay| overlay.body_scroll(false).min_size(vec2(460.0, 320.0).min(room)).size(vec2(880.0, 540.0).min(room)))
+        .overlay(|overlay| overlay.body_scroll(false).min_size(MINIMUM_SIZE.min(room)).size(INITIAL_SIZE.min(room)))
         .opened(Bind::bound(&mut open))
         .footer(|ui, cx| {
             dialog::actions::page(ui, cx.dialog().rect, |ui| {
@@ -56,7 +61,9 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
         let tokens = &env.tokens;
         let edge = tokens.stroke.thin;
         let inset = tokens.space.pad.dialog;
-        let split = body.left() + (body.width() * 0.36).min(184.0);
+
+        // Cap the navigation rail to leave room for the template gallery
+        let split = body.left() + (body.width() * MAX_RAIL_SHARE).min(MAX_RAIL_WIDTH_POINTS);
         let rail = dialog::rail(&env, body, split, true);
         let painter = ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(rail.intersect(ui.ctx().content_rect()));
         painter.rect_filled(rail, 0, rgba_color(tokens.color.surface.canvas));
@@ -95,6 +102,9 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
     if let Some(action) = shown.inner.flatten() {
         run_action(app, ui.ctx(), action);
     }
+    if !app.ui.windows.home {
+        dialog::Window::Home.reset(ui.ctx());
+    }
 }
 
 fn scroll_pane(ui: &mut Ui, area: Rect, id: &'static str, mut contents: impl FnMut(&mut Ui)) {
@@ -121,7 +131,7 @@ fn rail_actions(ui: &mut Ui, action: &mut Option<StartAction>) {
             *action = Some(StartAction::New);
         }
 
-        // The pale rail and a neutral button share almost the same luminance.
+        // The pale rail and a neutral button share almost the same luminance
         let open = if crate::appearance::is_porcelain(&Env::of(ui)) { Variant::look(Emphasis::Outline, Tone::Accent) } else { Variant::SECONDARY };
         if Button::new(tr("Open Package...")).variant(open).sizing(Sizing::FillWidth).show(ui).clicked() {
             *action = Some(StartAction::Open);

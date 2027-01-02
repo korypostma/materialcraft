@@ -44,7 +44,7 @@ impl AccentColors {
         Self::solid(colors)
     }
 
-    // Light uses dark ink on a pale selection with the full accent at the leading edge.
+    // Light uses dark ink on a pale selection with the full accent at the leading edge
     pub(super) const fn light(choice: Accent) -> Self {
         let [fill, hover, tint] = match choice {
             Accent::Theme | Accent::Graphite => [0x20608f, 0x205278, 0xd1e5f5],

@@ -271,6 +271,7 @@ fn library_render(library: &Arc<NodeLibrary>, key: &LibraryThumb, side: u32, can
 
 #[path = "template_preview.rs"]
 mod template_preview;
+pub(crate) use template_preview::render_graph_icon;
 
 #[path = "template_source.rs"]
 mod template_source;
@@ -495,7 +496,7 @@ impl Thumbs {
                 && crate::appearance::is_graphite_style(&style)
                 && materialcraft_engine::samples::starter(id).is_some_and(|card| card.graph_type == "material")
             {
-                // Clip out the baked studio shadow without changing the shared thumbnail.
+                // Clip out the baked studio shadow without changing the shared thumbnail
                 let sphere = template_preview::sphere_bounds(picture);
                 cx.picture(image.id, sphere, template_preview::sphere_bounds(image.uv()), sphere.width() / 2.0);
             } else {

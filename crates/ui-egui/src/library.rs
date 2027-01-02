@@ -653,11 +653,6 @@ fn set_open(app: &mut MaterialCraftApp, category: &str, open: bool) {
     }
 }
 
-/// How many entries a category holds, its sub-categories included
-fn count(entries: &[LibraryEntry], category: &str) -> usize {
-    entries.iter().filter(|entry| entry.category == category || entry.category.strip_prefix(category).is_some_and(|rest| rest.starts_with('/'))).count()
-}
-
 /// One row of the category tree.
 struct CategoryRow {
     /// The category key the row selects.
@@ -704,29 +699,41 @@ impl CategoryRows {
             }
         };
 
+        // Count both visible levels once and keep package categories in first-seen order
+        let mut counts = HashMap::<&str, usize>::new();
+        let mut extra = Vec::new();
+        for entry in entries {
+            let category = entry.category.as_str();
+            let mut separators = category.match_indices('/');
+            let top = separators.next().map_or(category, |(end, _)| &category[..end]);
+            let total = counts.entry(top).or_default();
+            if *total == 0 && !top.is_empty() && !CATEGORIES.iter().any(|(name, _)| *name == top) {
+                extra.push(top);
+            }
+            *total += 1;
+
+            if top.len() < category.len() && app.ui.library_expanded.contains(top) {
+                let sub = separators.next().map_or(category, |(end, _)| &category[..end]);
+                *counts.entry(sub).or_default() += 1;
+            }
+        }
+        let count = |category: &str| counts.get(category).copied().unwrap_or_default();
+
         let mut rows = vec![row("Favorites", FAVORITES, 0, None, app.ui.library_favorites.len())];
         for (top, subs) in CATEGORIES {
             let groups = !subs.is_empty() || user.children(top).next().is_some();
             let open = groups.then(|| app.ui.library_expanded.contains(*top));
-            rows.push(row(top, top, 0, open, count(entries, top)));
+            rows.push(row(top, top, 0, open, count(top)));
             if open == Some(true) {
                 for sub in *subs {
                     let category = format!("{top}/{sub}");
-                    rows.push(row(sub, &category, 1, None, count(entries, &category)));
+                    rows.push(row(sub, &category, 1, None, count(&category)));
                 }
                 users(top, 1, &mut rows);
             }
         }
 
-        let mut extra: Vec<&str> = Vec::new();
-        for entry in entries {
-            let top = entry.category.split('/').next().unwrap_or("");
-            if !top.is_empty() && !CATEGORIES.iter().any(|(name, _)| *name == top) && !extra.contains(&top) {
-                extra.push(top);
-            }
-        }
-
-        rows.extend(extra.into_iter().map(|top| row(top, top, 0, None, count(entries, top))));
+        rows.extend(extra.into_iter().map(|top| row(top, top, 0, None, count(top))));
         users("", 0, &mut rows);
         CategoryRows(rows, height)
     }

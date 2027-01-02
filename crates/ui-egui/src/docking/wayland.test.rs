@@ -47,6 +47,7 @@ fn every_panel_gets_its_own_movable_window_without_desktop_positions() {
     for panel in tools() {
         assert!(invoke(&mut app, PanelTitleTarget::Panel(panel), PanelTitleAction::Undock));
     }
+
     for _ in 0..3 {
         frame(&mut app);
     }

@@ -157,7 +157,7 @@ impl OpenDocument {
             history
         );
 
-        // Only the image settings travel with the document. The canvas stays with the workspace
+        // Keep the canvas with the workspace across document exchanges
         std::mem::swap(&mut self.view2d.canvas, &mut session.view2d.canvas);
 
         // A worker from the previous document must never publish into this one

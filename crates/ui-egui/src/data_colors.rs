@@ -38,6 +38,7 @@ impl ViewportInk {
         if !crate::appearance::is_graphite_style(cx) {
             return cx.token_group();
         }
+
         let colors = &cx.tokens.color;
         let surface = crate::appearance::graphite::style_palette(cx).preview;
         let text = if craft_theme::contrast_ratio(colors.text.faint, surface) >= 4.5 { colors.text.faint } else { colors.text.normal };
@@ -98,7 +99,7 @@ mod tests {
 
     #[test]
     fn viewport_lettering_reads_on_the_viewport_in_every_theme() {
-        // The runtime carries the root env the hook builds from the prefs; without it every pass reads the default theme.
+        // Without the installed runtime every pass reads the default theme
         let ctx = egui::Context::default();
         crate::MaterialCraftApp::install_headless_runtime(&ctx, None).expect("runtime");
 
@@ -110,6 +111,7 @@ mod tests {
             eframe::App::raw_input_hook(&mut app, &ctx, &mut egui::RawInput::default());
 
             let (mut ratio, mut key) = (0.0, 0);
+
             // No painter takes this pass's font atlas upload
             ctx.run_ui(egui::RawInput::default(), |ui| {
                 let env = Env::of(ui);

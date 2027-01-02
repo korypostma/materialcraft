@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::super::PrefsDraft;
 use super::super::preferences_state::{merge_shortcuts, merge_values};
 use crate::state::Prefs;
@@ -5,18 +7,25 @@ use crate::state::Prefs;
 #[derive(Clone, PartialEq)]
 pub(super) struct Values {
     prefs: Prefs,
-    overrides: craft_keymap::Overrides,
+    overrides: Arc<craft_keymap::Overrides>,
     #[cfg(not(target_arch = "wasm32"))]
     agents: Option<materialcraft_automation::agents::AgentPrefs>,
 }
 
 impl Values {
-    pub(super) fn read(model: &PrefsDraft<'_>) -> Self {
+    pub(super) fn read(model: &PrefsDraft<'_>, previous: Option<&Self>) -> Self {
         let ui = &model.app.ui;
         let overrides = ui.preferences.draft.as_ref().map_or(&ui.shortcut_overrides, |draft| &draft.overrides);
+
+        // Most settings edits leave the entire shortcut map unchanged
+        let overrides = match previous {
+            Some(snapshot) if snapshot.overrides.as_ref() == overrides => Arc::clone(&snapshot.overrides),
+            _ => Arc::new(overrides.clone()),
+        };
+
         Self {
             prefs: model.prefs().clone(),
-            overrides: overrides.clone(),
+            overrides,
             #[cfg(not(target_arch = "wasm32"))]
             agents: model.app.agents.as_ref().map(|agents| agents.edited().unwrap_or_else(|| agents.settings().clone())),
         }

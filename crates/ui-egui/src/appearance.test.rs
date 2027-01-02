@@ -79,10 +79,11 @@ fn graphite_accents_keep_controls_and_text_readable_across_scopes() {
                 assert!(contrast_ratio(colors.text.normal, selection) >= 4.5);
                 assert!(contrast_ratio(selection, colors.surface.panel) < contrast_ratio(fill, colors.surface.panel));
             }
+
             assert!(contrast_ratio(palette.toolbar_glyph, colors.surface.panel) >= 3.0);
             let asset = palette.asset_hover;
 
-            // Disabled labels and the checked square share an ink, distinct from ordinary secondary text.
+            // Disabled labels and the checked square share a distinct ink
             let disabled = colors.text.disabled;
             assert!(relative_luminance(disabled) < relative_luminance(colors.text.muted));
             assert!(contrast_ratio(disabled, colors.surface.panel) >= 4.5);
@@ -94,11 +95,13 @@ fn graphite_accents_keep_controls_and_text_readable_across_scopes() {
             } else {
                 assert!(relative_luminance(palette.toolbar_disabled) < relative_luminance(palette.toolbar_glyph));
             }
+
             if level.mode() == craft_theme::Mode::Dark {
                 assert_eq!(asset, colors.state.hover, "asset and Explorer hover should agree");
             } else {
                 assert!(relative_luminance(asset) > relative_luminance(colors.state.pressed));
             }
+
             assert!(relative_luminance(asset) > relative_luminance(canvas));
             assert!(contrast_ratio(colors.text.normal, asset) >= 4.5);
             assert!(contrast_ratio(asset, colors.surface.panel) > 1.1, "asset hover must stand out on the {level:?} panel");
@@ -111,10 +114,12 @@ fn graphite_accents_keep_controls_and_text_readable_across_scopes() {
             if level.mode() == craft_theme::Mode::Dark {
                 assert!(contrast_ratio(colors.text.normal, fill) >= 4.5, "{accent:?} text on {fill:?}");
             }
+
             for ink in [colors.text.on_selected, colors.text.on_accent_fill, colors.text.on_primary] {
                 assert!(contrast_ratio(ink, fill) >= 4.5, "{level:?} {accent:?} {ink:?} on {fill:?}");
                 assert!(contrast_ratio(ink, hover) >= 4.5, "{level:?} {accent:?} {ink:?} on {hover:?}");
             }
+
             assert!(contrast_ratio(fill, colors.surface.sunken) >= 3.0, "{accent:?} against a field");
         }
     }
@@ -191,7 +196,7 @@ fn light_library_and_template_cards_share_distinct_idle_and_hover_surfaces() {
     h.run_steps(5);
     let env = craft_ui::runtime::env::Env::of_root(&h.ctx);
     let sample = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>, name: &str| {
-        // The fill reaches the edge, and the canvas starts immediately outside it.
+        // The fill reaches the edge, and the canvas starts immediately outside it
         let edge = h.get_by_role_and_label(Role::ListItem, name).rect().left_center() * h.ctx.pixels_per_point();
         let color = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>| {
             let frame = h.render().unwrap();
@@ -213,7 +218,8 @@ fn light_library_and_template_cards_share_distinct_idle_and_hover_surfaces() {
         (idle, hover)
     };
     let asset = sample(&mut h, "Blend");
-    // An accent change between views must not tint idle or hovered cards.
+
+    // An accent change between views must not tint idle or hovered cards
     h.state_mut().ui.prefs.accent = super::Accent::Copper;
     let ctx = h.ctx.clone();
     crate::menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
@@ -271,7 +277,8 @@ fn the_dialog_title_band_ends_at_the_same_height_across_the_window() {
     assert!(page.bottom() <= apply.top() && apply.top() - page.bottom() < apply.height(), "the settings pane should fill the room above the footer");
     let margin_x = (dialog.left().midpoint(field.left()) * scale) as u32;
     let center_x = (dialog.center().x * scale) as u32;
-    // The heading now covers the full title, so sample the transition from inside it.
+
+    // The heading now covers the full title, so sample the transition from inside it
     let top = (title.bottom() * scale).ceil() as u32 - 1;
     let edge = frame.get_pixel((dialog.left() * scale) as u32, (dialog.center().y * scale) as u32);
     assert_eq!(edge, frame.get_pixel(center_x, top));

@@ -81,6 +81,7 @@ pub(crate) fn picked_file(app: &mut MaterialCraftApp, path: String) {
 pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
     let Some(mut panel) = app.graph.psd_export.take() else { return };
     if panel.graph != GraphRef::active(app) {
+        dialog::Window::PsdExport.reset(ui.ctx());
         return;
     }
 

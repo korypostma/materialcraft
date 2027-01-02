@@ -62,7 +62,8 @@ fn body_height(env: &Env, graphs: &[Graph]) -> f32 {
     let field = size.row.item.max(size.control.md);
     let tab_strip = dialog::header_height(env);
     let fields = if cfg!(target_arch = "wasm32") { 4.0 } else { 5.0 };
-    // Preview is a line of text. The table divider occupies its own row.
+
+    // Count the preview as text and the table divider as a separate row
     let options = (fields - 1.0) * (field + gap.tight) + tokens.typography.body.line_height;
     let separator = 2.0 * gap.section + tokens.stroke.thin;
     let outputs = size.button + separator + size.control.md + outputs::expanded_rows(graphs) * size.row.tree;
@@ -181,6 +182,7 @@ pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
     if open && !close {
         app.ui.export_draft = Some(draft);
     } else {
+        dialog::Window::Export.reset(ui.ctx());
         app.ui.windows.export = false;
     }
 

@@ -13,7 +13,7 @@ use std::f32::consts::PI;
 /// The four stratified taps keep fine threads visible at ordinary screen density.
 const TAPS: [[f32; 2]; 4] = [[0.125, 0.375], [0.625, 0.125], [0.375, 0.875], [0.875, 0.625]];
 
-// The unit sphere sits just above center to leave space for the studio shadow.
+// The unit sphere sits just above center to leave space for the studio shadow
 const HALF_SPAN: f32 = 1.04;
 const TOP: f32 = 1.016;
 
@@ -72,6 +72,7 @@ impl Studio {
             if cancel.is_cancelled() {
                 return None;
             }
+
             for col in 0..side {
                 let mut sum = Vec3::ZERO;
                 let mut coverage = 0.0;

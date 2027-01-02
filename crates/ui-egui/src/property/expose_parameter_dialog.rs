@@ -85,6 +85,7 @@ impl ExposeParameterDialog {
 
         // Commands can switch documents while a UI dialog is open
         if dialog.target != GraphTarget::active(&app.session) || dialog.target.get(&app.session).is_err() {
+            dialog::Window::Expose.reset(ui.ctx());
             return;
         }
 
@@ -98,10 +99,12 @@ impl ExposeParameterDialog {
         let env = Env::of(ui);
         let graphite = crate::appearance::is_graphite(&env);
         let size = graphite.then(|| {
-            // Reserve thirteen rows plus description, help and validation to stabilize the footer
+            // Reserve room for description, help and validation to stabilize the footer
+            const FORM_ROWS: f32 = 13.0;
+            const TEXT_LINES: f32 = 5.0;
             let tokens = &env.tokens;
             let row = crate::toolbar::field_height(tokens) + tokens.space.gap.item;
-            egui::vec2(dialog::columns_width(&env), 13.0 * row + 5.0 * tokens.typography.body.line_height)
+            egui::vec2(dialog::columns_width(&env), FORM_ROWS * row + TEXT_LINES * tokens.typography.body.line_height)
         });
         if let Some((_, message)) = issue {
             // A rule whose field is hidden still explains the disabled OK
@@ -213,7 +216,7 @@ fn fields(app: &mut MaterialCraftApp, ui: &mut egui::Ui, input: &mut ExposedPara
             }
         });
 
-        // The field provides the caption here. Only a check box carries its own visible label
+        // Only check boxes supply their own visible label
         let mut default = row("Default", issue);
         if matches!(input.default, Value::Bool(_)) && input.widget.as_ref().is_none_or(|w| w.name != "enumbuttons") {
             default = default.side(SideLabel::new().kind(LabelKind::Hidden));

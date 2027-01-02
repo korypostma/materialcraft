@@ -37,6 +37,7 @@ pub(crate) struct Pending {
 pub fn close_requested(app: &mut MaterialCraftApp) -> CloseDecision {
     #[cfg(not(target_arch = "wasm32"))]
     if app.material_export.busy() {
+        app.discard_pending_os_quit();
         if !app.material_export.quit_after_export {
             app.material_export.quit_after_export = true;
             app.toast(crate::i18n::tr("Finishing the export before closing"), false);
@@ -106,6 +107,10 @@ pub fn guard(app: &mut MaterialCraftApp, action: Guarded) {
 }
 
 fn start(app: &mut MaterialCraftApp, action: Guarded, guard: CloseGuard<u64>, all_packages: bool) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(action, Guarded::Quit) {
+        app.discard_pending_os_quit();
+    }
     let step = guard.current().copied().map_or(GuardStep::Finished, GuardStep::Ask);
     advance(app, Pending { guard, all_packages, then: action, step, saving: false });
 }
@@ -164,6 +169,10 @@ fn advance(app: &mut MaterialCraftApp, mut pending: Pending) {
                 }
             }
             GuardStep::Cancelled => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if matches!(pending.then, Guarded::Quit) {
+                    app.discard_pending_os_quit();
+                }
                 app.pending_load = None;
                 return;
             }

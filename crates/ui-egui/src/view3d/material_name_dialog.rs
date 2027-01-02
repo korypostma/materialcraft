@@ -30,6 +30,7 @@ pub(crate) fn is_open(app: &MaterialCraftApp) -> bool {
 pub(crate) fn show(app: &mut MaterialCraftApp, ui: &mut egui::Ui) {
     let Some(MaterialNameDialog { document, mut draft, mut held }) = app.view3d.naming_material.take() else { return };
     if document != app.session.document_id {
+        crate::appearance::dialog::Window::MaterialName.reset(ui.ctx());
         return;
     }
 

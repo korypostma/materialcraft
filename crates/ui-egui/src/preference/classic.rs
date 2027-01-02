@@ -45,7 +45,8 @@ fn search_header(ui: &mut Ui, env: &Env) -> Option<TitleSlot> {
             },
         )
     });
-    // The Classic list supplies its own padding inside the frame. Align its first row with the divider.
+
+    // The Classic list supplies its own padding inside the frame. Align its first row with the divider
     ui.add_space(bar.bottom() - env.tokens.space.gap.tight - ui.cursor().top());
     row.inner.flatten()
 }
@@ -105,6 +106,7 @@ fn flatten_frames(ui: &Ui, env: &Env, first: egui::layers::ShapeIdx, page: Rect,
                     top = rect.top();
                     let x = if rtl { rect.left() - gap.section * 0.5 } else { rect.right() + gap.section * 0.5 };
                     let span = if rtl { x + edge * 0.5..=page.right() + bleed } else { page.left() - bleed..=x - edge * 0.5 };
+
                     // Only the rail runs through the margin below the scrolling page
                     clip = clip.with_max_y(footer);
                     rail = Some(PageRail { list: rect.shrink(gap.tight), pane: Rect::from_x_y_ranges(span, rect.top()..=footer), height, stroke: edge });
@@ -124,8 +126,8 @@ fn flatten_frames(ui: &Ui, env: &Env, first: egui::layers::ShapeIdx, page: Rect,
                         return;
                     }
 
-                    // GroupBox already reserves regular padding inside its frame.
-                    // Align the line with its fields and leave the same lead-in as Properties.
+                    // GroupBox already reserves regular padding inside its frame
+                    // Align the line with its fields and leave the same lead-in as Properties
                     let fields = rect.shrink(pad.regular);
                     let y = fields.top() - crate::appearance::field_divider_inset(&env.tokens);
                     Rect::from_center_size(pos2(fields.center().x, y), vec2(fields.width(), edge))
@@ -197,11 +199,11 @@ pub(super) fn show(ui: &mut Ui, state: &mut PreferencesState, model: PrefsDraft<
 
             // Classic puts its search field inside the page when it has no header slot
             let search_height = if search.is_some() { 0.0 } else { StyleCx::of_env(ui.ctx(), &env).control().height + env.tokens.space.gap.row };
+
             // Leave a section gap below the last control, even at the scroll limit
             let viewport = if search.is_some() { room.with_max_y((room.bottom() - env.tokens.space.gap.section).max(room.top())) } else { room };
 
-            // Shortcuts scrolls its bindings independently. Leave the page's own
-            // reset below them, except when Classic shows filtered search results.
+            // Reserve space below the scrolling bindings for Reset outside search
             let reset = state.selected == preferences_page::SHORTCUTS && model.app.ui.preferences.shortcut_tab.resettable() && state.search.trim().is_empty();
             let reset_height = if reset { Button::new(words.reset_section.clone()).measure_in(ui, Proposal::Ideal).y + env.tokens.space.gap.row } else { 0.0 };
             model.page_height = (viewport.height() - search_height - reset_height).max(0.0);
@@ -212,8 +214,7 @@ pub(super) fn show(ui: &mut Ui, state: &mut PreferencesState, model: PrefsDraft<
                 values.set(CaptionAlign::Start);
             };
             let result = if let Some(slot) = search {
-                // The group supplies its regular inset. Keep only the control inset
-                // at the window edge, matching the field margins in Properties.
+                // Match the Properties field inset after accounting for group padding
                 let pad = &env.tokens.space.pad;
                 let extra = pad.dialog + pad.regular - pad.control;
                 let bounds = if env.direction.is_rtl() { viewport.with_min_x(viewport.left() - extra) } else { viewport.with_max_x(viewport.right() + extra) };
@@ -227,7 +228,10 @@ pub(super) fn show(ui: &mut Ui, state: &mut PreferencesState, model: PrefsDraft<
                 // The field is still in the body, so retain the ordinary localized placeholder
                 let key = craft_i18n::Word::keyed("preferences.titleSearchPlaceholder", "Search Preferences");
                 let rows = WordRows::new().row(key, words.search_placeholder.as_str());
-                let column = StyleCx::of_env(ui.ctx(), &env).control().field.min(columns.available_width() * 0.25);
+
+                // Leave the rest of the row for the control and translated help
+                const MAX_LABEL_SHARE: f32 = 0.25;
+                let column = StyleCx::of_env(ui.ctx(), &env).control().field.min(columns.available_width() * MAX_LABEL_SHARE);
                 let result = with_env(
                     &mut columns,
                     |scope| {

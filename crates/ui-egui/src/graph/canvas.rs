@@ -309,6 +309,7 @@ fn canvas(app: &mut MaterialCraftApp, ui: &mut Ui) {
                             if exporting { PortHover::default() } else { PortHover::at_pointer(ui, &space.view, &list.positions, &kinds, &list.kinds) };
                         let transform = crate::state::graph_transform(&space.view);
                         let title_size = crate::graph::title_size(&label_style, transform.scale);
+
                         // Craft takes footer bounds in screen points. Follow the title's pixel rounding at every zoom
                         let caption = title_size * transform.scale;
                         let mut pending_wires = None;

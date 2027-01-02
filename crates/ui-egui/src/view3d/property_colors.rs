@@ -48,13 +48,14 @@ pub(crate) fn refresh(app: &mut MaterialCraftApp, command: &str) {
     }
 }
 
-fn open_target(app: &mut MaterialCraftApp, target: ColorTarget) {
+fn open_target(app: &mut MaterialCraftApp, ctx: &egui::Context, target: ColorTarget) {
+    dialog::Window::ColorEditor.reset(ctx);
     app.view3d.property_colors.editor = Some((app.session.document_id, target));
     app.view3d.property_colors.material_editor = None;
 }
 
-pub(crate) fn open_image_background(app: &mut MaterialCraftApp) {
-    open_target(app, ColorTarget::ImageBackground);
+pub(crate) fn open_image_background(app: &mut MaterialCraftApp, ctx: &egui::Context) {
+    open_target(app, ctx, ColorTarget::ImageBackground);
 }
 
 pub(super) fn row(app: &mut MaterialCraftApp, ui: &mut Ui, target: ColorTarget) {
@@ -64,7 +65,7 @@ pub(super) fn row(app: &mut MaterialCraftApp, ui: &mut Ui, target: ColorTarget) 
     let mut control = ColorControl::new(egui::Id::unique((app.session.document_id, target)), color, Channels::Swatch, false);
     crate::properties::caption::compound_field(ui, label).id_salt(target.key()).enabled(enabled).show(ui, |ui, _| {
         if control.row(app, ui, label, &mut modes) {
-            open_target(app, target);
+            open_target(app, ui.ctx(), target);
         }
     });
     target.edits(app, control.events);
@@ -72,6 +73,7 @@ pub(super) fn row(app: &mut MaterialCraftApp, ui: &mut Ui, target: ColorTarget) 
 }
 
 pub(crate) fn open(app: &mut MaterialCraftApp, ui: &Ui, owner: impl std::hash::Hash + std::fmt::Debug) {
+    dialog::Window::ColorEditor.reset(ui.ctx());
     app.view3d.property_colors.material_editor = Some(ui.scope_id().with(("property-color", app.session.document_id, app.session.graph, owner)));
     app.view3d.property_colors.editor = None;
 }
@@ -94,10 +96,12 @@ fn input(
 
     ui.push_id(id, |ui| {
         if control.row(app, ui, label, &mut modes) {
+            dialog::Window::ColorEditor.reset(ui.ctx());
             app.view3d.property_colors.material_editor = Some(id);
             app.view3d.property_colors.editor = None;
         }
-        // A measurement pass must not consume the pick before the real editor can apply it.
+
+        // Keep the sample for the real editor during measurement
         if craft_ui::runtime::measure::effect(ui.ctx(), "Property color sample")
             && let Some(sample) = app.view3d.property_colors.pick.take(id)
         {
@@ -404,6 +408,7 @@ pub(crate) fn windows(app: &mut MaterialCraftApp, ui: &mut Ui) {
     let Some((owner, target)) = app.view3d.property_colors.editor else { return };
     let (enabled, color) = target.read(app);
     if document != owner || !enabled {
+        dialog::Window::ColorEditor.reset(ui.ctx());
         app.view3d.property_colors.editor = None;
         return;
     }

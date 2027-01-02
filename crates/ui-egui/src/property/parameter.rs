@@ -691,8 +691,7 @@ fn literal_at(
             let channels = [CurveChannel::new(label, ChannelColor::Accent)];
             let ctx = ui.ctx().clone();
 
-            // A measuring pass can reuse the plot without running its body. Keep the
-            // selection here so the inspector also reserves the selected point's fields.
+            // Keep the selection for measurements that reuse the plot without running its body
             let mut selected = ui.data(|data| data.get_temp::<Option<usize>>(key).flatten());
             let output = CurveEditor::new(label, Bind::given(shape))
                 .channels(&channels)

@@ -25,9 +25,11 @@ pub(crate) fn paint_backdrop(env: &Env, painter: &Painter, rect: Rect) -> bool {
         library::light_card(env, painter, rect);
         return true;
     }
+
     if crate::appearance::is_graphite(env) && crate::appearance::graphite::brightness(env) == crate::theme::Brightness::Dark {
         return false;
     }
+
     let tokens = &env.tokens;
     painter.rect_filled(rect, UiTokens::corner(tokens.shape.radius.control), library::template_fill(&tokens.color));
     true

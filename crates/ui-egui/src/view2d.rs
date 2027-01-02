@@ -132,7 +132,7 @@ fn select_background(app: &mut MaterialCraftApp, ui: &Ui, mode: materialcraft_en
     }
     canvas.mode = mode;
     if app.run("view.2d", json!({"canvas": canvas})).is_some() && edit {
-        crate::view3d::property_colors::open_image_background(app);
+        crate::view3d::property_colors::open_image_background(app, ui.ctx());
     }
 }
 

@@ -136,12 +136,19 @@ fn open(session: &mut Session, parameters: &J) -> Result<J> {
 
 fn delete(s: &mut Session, p: &J) -> Result<J> {
     let i = graph_index(s, p)?;
+
     s.edit("Delete graph", |s| {
         s.pkg.folders = s.pkg.folder_paths().into_iter().collect();
-        s.pkg.graphs.remove(i);
+        let removed = s.pkg.graphs.remove(i);
+        if !removed.icon.is_empty() {
+            let external = crate::graph_property_commands::external_icon_paths(s, s.document_id, |name| name == removed.icon);
+            crate::graph_property_commands::release_icons(&mut s.pkg, std::collections::HashSet::from([removed.icon.clone()]), &external);
+        }
+
         if i < s.graph {
             s.graph -= 1;
         }
+
         s.material_preview.remove_graph(i);
         s.clear_preview_results();
         s.clipboard = None;
@@ -150,6 +157,7 @@ fn delete(s: &mut Session, p: &J) -> Result<J> {
         s.selection.clear();
         s.annotation_selection = None;
         s.view2d.node = None;
+
         Ok(json!({"graphs": s.pkg.graphs.len()}))
     })
 }
@@ -208,8 +216,7 @@ fn output_size(session: &mut Session, parameters: &J) -> Result<J> {
     let value: [i32; 2] = match (graph.output_size_function.is_some(), parameters.get("value")) {
         (true, Some(_)) => return Err(bad(COMMAND, "a function supplies the output size")),
         (true, None) if parameters.get("inheritance").is_some() => {
-            // The function still supplies both axes. Keep its fallback, except for
-            // negative offsets that cannot be used as absolute exponents.
+            // Absolute exponents cannot retain negative fallback offsets
             current.1.map(|axis| axis.max(minimum))
         }
         (false, Some(value)) => serde_json::from_value(value.clone()).map_err(|_| bad(COMMAND, "expected two integer exponents"))?,

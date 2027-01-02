@@ -67,6 +67,7 @@ fn desktop_icons(ctx: &Context, host: &WindowHost) -> Option<Arc<CaptionIcons>> 
     {
         return icons.clone();
     }
+
     let icons = CaptionIcons::for_desktop(&desktop, previous.and_then(|(_, icons)| icons).map(Arc::unwrap_or_clone)).map(Arc::new);
     ctx.data_mut(|data| data.insert_temp(key, (desktop, icons.clone())));
     icons

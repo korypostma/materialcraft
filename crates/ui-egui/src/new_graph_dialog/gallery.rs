@@ -138,8 +138,7 @@ fn project_details(ui: &mut Ui, app: &MaterialCraftApp, card: &CatalogEntry, det
     let names = match &card.source {
         Some(source) => app.session.package(source.document).ok().and_then(|p| p.graph_by_name(&source.path)).map(|(_, graph)| output_names(graph)),
         None => {
-            // Keep only the text for a built-in card, without retaining the
-            // graph's nodes, function bodies or textures after inspection.
+            // Cache only the text to release the inspected graph and textures
             let key = ui.scope_id().with(("project-outputs", &card.id));
             let cached = ui.data(|data| data.get_temp::<String>(key));
             cached.or_else(|| {
@@ -501,11 +500,8 @@ fn cell<'a>(
     response
 }
 
-enum PictureStyle {
-    List,
-    Card,
-    Asset,
-}
+mod picture_style;
+use picture_style::PictureStyle;
 
 fn picture(app: &mut MaterialCraftApp, cx: &ContentPainterCx, picture: Rect, card: &CatalogEntry, style: PictureStyle) {
     if let Some(source) = &card.source

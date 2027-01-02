@@ -215,7 +215,8 @@ fn underline(ui: &Ui, field: &egui::Response) {
         number_face(ui, field, &env);
         let tokens = &env.tokens;
         let y = field.rect.bottom() - tokens.space.gap.tight;
-        // Continue the slider's unfilled track under the resting value.
+
+        // Continue the slider's unfilled track under the resting value
         let ink = rgba_color(tokens.color.line.button_edge);
         if crate::appearance::is_porcelain(&env) {
             use egui::emath::GuiRounding as _;
@@ -321,6 +322,7 @@ fn frame(ui: &mut Ui, id: impl egui::AsIdSalt, title: &str, mut show: impl FnMut
 /// Let the header span the dock, while the fields share one inset on both sides.
 fn contents(ui: &mut Ui, id: &str, body: &mut impl FnMut(&mut Ui)) {
     let env = Env::of(ui);
+
     // The disclosure keeps the dock title height. Extend the section colour to the full bar height
     ui.add_space((crate::toolbar::row_height(&env.tokens) - env.tokens.size.panel_header).max(0.0));
     let attributes = matches!(id, "graph-attributes" | "output-attributes" | "folder-attributes" | "asset-attributes" | "package-attributes");

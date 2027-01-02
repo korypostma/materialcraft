@@ -46,7 +46,6 @@ use crate::toolbar::dropdown::Picker as _;
 
 /// The Preferences window, shown on every pass while `ui.windows.preferences` is set: staged mode, where `apply`
 /// writes `ui.prefs` and `ui.shortcut_overrides`. The draft is made when the window opens and dropped when it closes.
-// The integration tests drive the window through this function with the component harness.
 pub fn show(app: &mut MaterialCraftApp, ui: &mut Ui) {
     if app.ui.preferences.draft.is_none() {
         app.ui.preferences.draft = Some(Draft::of(&app.ui.prefs, &app.ui.shortcut_overrides));
@@ -170,6 +169,7 @@ impl PreferencesModel for PrefsDraft<'_> {
             shortcuts_page::reset(&mut self.app.ui.preferences, craft_ui::runtime::windows::os_of(&self.ctx));
             return;
         }
+
         let defaults = Prefs::default();
         let draft = self.draft_mut();
         match page {
