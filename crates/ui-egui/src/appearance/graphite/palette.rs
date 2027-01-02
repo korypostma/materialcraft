@@ -91,7 +91,7 @@ impl Brightness {
                 text: rgb(0x1e2933),
                 toolbar_glyph: rgb(0x485662),
                 toolbar_disabled: rgb(0x878f97),
-                asset_hover: rgb(0xd4edff),
+                asset_hover: LIGHT_RAISED,
                 accent: AccentColors::light(choice),
             },
         }

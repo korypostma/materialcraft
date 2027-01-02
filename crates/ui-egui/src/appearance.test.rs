@@ -191,20 +191,30 @@ fn light_library_and_template_cards_share_distinct_idle_and_hover_surfaces() {
     h.run_steps(5);
     let env = craft_ui::runtime::env::Env::of_root(&h.ctx);
     let sample = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>, name: &str| {
-        // Sample the gutter between the frame and the picture, clear of the caption.
-        let point = h.get_by_role_and_label(Role::ListItem, name).rect().left_center() + egui::vec2(env.tokens.space.gap.tight / 2.0, 0.0);
-        let pixel = point * h.ctx.pixels_per_point();
-        let color = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>| h.render().unwrap().get_pixel(pixel.x as u32, pixel.y as u32).0;
+        // The fill reaches the edge, and the canvas starts immediately outside it.
+        let edge = h.get_by_role_and_label(Role::ListItem, name).rect().left_center() * h.ctx.pixels_per_point();
+        let color = |h: &mut egui_kittest::Harness<'_, crate::MaterialCraftApp>| {
+            let frame = h.render().unwrap();
+            let x = edge.x.round() as u32;
+            let pixel = |x| frame.get_pixel(x, edge.y as u32).0;
+            let fill = pixel(x + 2);
+            assert_eq!(pixel(x), fill, "{name} has an inner border");
+            assert_eq!(pixel(x - 1), env.tokens.color.surface.canvas.0, "{name} has an outer border");
+            fill
+        };
         let idle = color(h);
         h.get_by_role_and_label(Role::ListItem, name).hover();
         h.run_steps(6);
         let hover = color(h);
         assert_ne!(idle, env.tokens.color.surface.canvas.0);
+        assert_eq!(idle, env.tokens.color.surface.panel.0);
         assert_ne!(idle, hover);
         assert_ne!(hover, env.tokens.color.state.selected.0);
         (idle, hover)
     };
     let asset = sample(&mut h, "Blend");
+    // An accent change between views must not tint idle or hovered cards.
+    h.state_mut().ui.prefs.accent = super::Accent::Copper;
     let ctx = h.ctx.clone();
     crate::menus::invoke(h.state_mut(), &ctx, "ui.newGraph");
     h.run_steps(6);

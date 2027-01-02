@@ -48,7 +48,7 @@ mod editor_strip;
 mod filter_rule;
 mod library_target;
 mod library_tile_face;
-pub(crate) use library_tile_face::{glyph as asset_glyph, icon_art, light_card, light_card_hover, picture as asset_picture, template_fill};
+pub(crate) use library_tile_face::{glyph as asset_glyph, icon_art, light_card, picture as asset_picture, template_fill};
 mod library_types;
 mod library_user_items;
 mod rule_field;
@@ -1316,9 +1316,6 @@ fn draw_items(
                 let Some(entry) = rows.get(id) else { return Tile::new("") };
                 if let Some(painter) = &cards {
                     light_card(&env, painter, item.rect);
-                    if item.row.hovered && !item.row.selected {
-                        light_card_hover(&env, painter, item.rect);
-                    }
                 }
                 if keyboard && item.row.lead {
                     focus = item.rect;

@@ -477,18 +477,14 @@ fn cell<'a>(
     } else {
         let env = Env::of(ui);
         let style = if crate::template_card::paint_backdrop(&env, ui.painter(), rect) { PictureStyle::Card } else { PictureStyle::Asset };
-        let response = library::asset_tile(name.to_owned())
+        library::asset_tile(name.to_owned())
             .id(id)
             .accessible_name(label.clone())
             .description(detail)
             .selected(selected)
             .thumb(ThumbAspect::SQUARE, |cx, rect| picture(app, cx, rect, card, style))
             .show_at(ui, rect)
-            .response;
-        if crate::appearance::is_porcelain(&env) && response.hovered() && !selected {
-            library::light_card_hover(&env, ui.painter(), rect);
-        }
-        response
+            .response
     };
     if !ui.is_rect_visible(rect) {
         return response;
@@ -537,7 +533,7 @@ fn picture(app: &mut MaterialCraftApp, cx: &ContentPainterCx, picture: Rect, car
             PictureStyle::Asset => library::asset_glyph(cx, picture, IconId::new(glyph)),
             PictureStyle::Card | PictureStyle::List => library::icon_art(cx, picture, IconId::new(glyph)),
         }
-    } else if !crate::template_card::paint_preview(&app.thumbs, cx, picture, &card.id) {
+    } else if !app.thumbs.paint_template(cx, picture, &card.id) {
         app.ui.new_graph_previews_pending += 1;
     }
 }

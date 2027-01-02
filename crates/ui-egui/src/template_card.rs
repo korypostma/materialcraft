@@ -33,17 +33,16 @@ pub(crate) fn paint_backdrop(env: &Env, painter: &Painter, rect: Rect) -> bool {
     true
 }
 
-/// Separate pale materials from light cards without darkening their captions.
-pub(crate) fn paint_preview(thumbs: &Thumbs, cx: &ContentPainterCx, rect: Rect, id: &str) -> bool {
+/// Home gives pale materials a separate backdrop. New Graph uses the card fill directly.
+fn home_preview(cx: &ContentPainterCx, rect: Rect) -> Rect {
     let style = cx.style_cx();
-    let preview = if style.mode() == craft_theme::Mode::Light && crate::appearance::is_graphite_style(&style) {
+    if style.mode() == craft_theme::Mode::Light && crate::appearance::is_graphite_style(&style) {
         let tokens = style.tokens;
         cx.painter.rect_filled(rect, UiTokens::corner(tokens.shape.radius.control), rgba_color(tokens.color.text.muted));
         rect.shrink(tokens.space.pad.control)
     } else {
         rect
-    };
-    thumbs.paint_template(cx, preview, id)
+    }
 }
 
 pub(crate) fn show(ui: &mut Ui, thumbs: &Thumbs) -> Option<String> {
@@ -51,7 +50,6 @@ pub(crate) fn show(ui: &mut Ui, thumbs: &Thumbs) -> Option<String> {
     let source = keyed(&cards, |card| card.id).with_text(|card| Cow::Borrowed(tr(card.label)));
     let env = Env::of(ui);
     let painter = ui.painter().clone();
-    let porcelain = crate::appearance::is_porcelain(&env);
 
     // Keep four starters in one row until their captions would be narrower than Library tiles
     let columns = if ui.available_width() < cards.len() as f32 * library::large_tile(ui).x { 2 } else { cards.len() };
@@ -68,13 +66,10 @@ pub(crate) fn show(ui: &mut Ui, thumbs: &Thumbs) -> Option<String> {
         grid.show_items(ui, &source, &mut |_, item| {
             let Some(&card) = cards.get(item.at) else { return library::asset_tile(String::new()) };
             paint_backdrop(&env, &painter, item.rect);
-            if porcelain && item.row.hovered && !item.row.selected {
-                library::light_card_hover(&env, &painter, item.rect);
-            }
             library::asset_tile(tr(card.label).to_owned()).detail(tr(card.section)).description(tr(card.description)).tooltip(tr(card.description)).thumb(
                 ThumbAspect::SQUARE,
                 move |cx, rect| {
-                    paint_preview(thumbs, cx, rect, card.id);
+                    thumbs.paint_template(cx, home_preview(cx, rect), card.id);
                 },
             )
         })

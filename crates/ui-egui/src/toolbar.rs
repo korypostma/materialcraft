@@ -312,7 +312,9 @@ pub(crate) fn looks() -> Looks {
         let mut tokens = cx.tokens.tokens().as_ref().clone();
         let hover = crate::appearance::graphite::style_palette(cx).asset_hover;
         let tint = craft_ui::list::HoverTint::new(craft_ui::style::rgba_color(hover).into());
-        tokens.color.state.hover = if cx.env::<craft_ui::list::HoverTint>() == tint { hover } else { tokens.color.state.pressed };
+        // Dark tiles brighten from the canvas. Light cards start on a panel and darken like other controls.
+        let brighten = cx.mode() == craft_theme::Mode::Dark && cx.env::<craft_ui::list::HoverTint>() == tint;
+        tokens.color.state.hover = if brighten { hover } else { tokens.color.state.pressed };
         tokens.color.status.bad.on_neutral = tokens.color.text.normal;
         if key.caption == craft_ui::tile_grid::CaptionPlace::None {
             tokens.shape.radius.control = 0.0;

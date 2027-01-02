@@ -6,21 +6,13 @@ use craft_ui::primitives::{CachedTexture, Checker, ContentPainterCx, IconSpec, P
 use craft_ui::runtime::env::Env;
 use craft_ui::style::{DataColor, TypeRole, UiTokens, rgba_color};
 use egui::emath::GuiRounding as _;
-use egui::{CornerRadius, Painter, Rect, Stroke, StrokeKind, pos2, vec2};
+use egui::{CornerRadius, Painter, Rect, pos2, vec2};
 use std::sync::Arc;
 
 /// The tile fades its hover and selection over this surface, leaving the preview untouched.
 pub(crate) fn light_card(env: &Env, painter: &Painter, rect: Rect) {
     let tokens = &env.tokens;
-    let edge = Stroke::new(tokens.stroke.thin, crate::appearance::panel_divider(env));
-    painter.rect(rect, UiTokens::corner(tokens.shape.radius.control), rgba_color(tokens.color.surface.sunken), edge, StrokeKind::Inside);
-}
-
-/// Keep the outline outside the tile so its opaque hover fill cannot cover it.
-pub(crate) fn light_card_hover(env: &Env, painter: &Painter, rect: Rect) {
-    let tokens = &env.tokens;
-    let edge = Stroke::new(tokens.stroke.thin, rgba_color(tokens.color.accent.fill));
-    painter.rect_stroke(rect, UiTokens::corner(tokens.shape.radius.control), edge, StrokeKind::Outside);
+    painter.rect_filled(rect, UiTokens::corner(tokens.shape.radius.control), rgba_color(tokens.color.surface.panel));
 }
 
 /// The width of the stripe along a cell's start edge.
